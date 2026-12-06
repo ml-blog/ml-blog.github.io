@@ -188,6 +188,7 @@ export function mountTown(root: HTMLElement): () => void {
   let sidestep = 0;
   let pendingOpen: Interactable | null = null;
   let focus: Focus | null = null;
+  let dismissedPanel: Focus | null = null;
   let liked = likedSet();
   let phase = dayPhase();
   const keys = new Set<string>();
@@ -346,12 +347,15 @@ export function mountTown(root: HTMLElement): () => void {
 
   const renderPanel = () => {
     const f = focus;
+    if (dismissedPanel !== f) dismissedPanel = null;
     panel.classList.toggle("town-panel-wide", !!f && !isNpc(f) && f.kind === "opinion" && opinionOpen);
-    if (!f) {
+    if (!f || f === dismissedPanel) {
       panel.hidden = true;
       return;
     }
     panel.hidden = false;
+    const canClose = !isNpc(f) && (f.kind === "building" ? f.building.kind === "lab" : f.kind === "exit" && lastBuilding?.kind === "lab");
+    panel.classList.toggle("town-panel-closable", canClose);
     let html = "";
     if (isNpc(f)) {
       const a = data.authors.find((x) => x.id === f.authorId)!;
@@ -462,6 +466,9 @@ export function mountTown(root: HTMLElement): () => void {
       while (panel.firstChild && panel.firstChild !== acts) main.appendChild(panel.firstChild);
       panel.prepend(main);
       panel.classList.add("town-panel-inline");
+    }
+    if (canClose) {
+      panel.insertAdjacentHTML("afterbegin", '<button type="button" class="btn town-panel-close" data-town-close aria-label="팝업 닫기">×</button>');
     }
     if (!isNpc(f) && f.kind === "opinion" && opinionOpen) mountGiscus(panel.querySelector("[data-town-giscus]")!);
   };
@@ -596,6 +603,12 @@ export function mountTown(root: HTMLElement): () => void {
   };
   const onPanelClick = (ev: Event) => {
     const el = ev.target as HTMLElement;
+    if (el.closest("[data-town-close]")) {
+      dismissedPanel = focus;
+      renderPanel();
+      canvas.focus({ preventScroll: true });
+      return;
+    }
     const read = el.closest<HTMLElement>("[data-read]");
     if (read) return markRead(read.dataset.read!);
     if (el.closest("[data-town-enter]") && focus && !isNpc(focus) && focus.kind === "building") enter(focus.building);
@@ -643,6 +656,7 @@ export function mountTown(root: HTMLElement): () => void {
       pendingOpen = null;
       e.preventDefault();
     } else if (k === "enter" || k === "e" || k === " ") {
+      if ((k === "enter" || k === " ") && e.target instanceof HTMLElement && e.target.matches("[data-town-close]")) return;
       e.preventDefault();
       activate(focus);
     } else if (k === "r" && sitting) {
