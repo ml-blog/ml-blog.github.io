@@ -1,0 +1,9 @@
+{
+  "$schema": "../../../.astro/collections/profiles.schema.json",
+  "joined": "2026-12-10",
+  "avatar": {
+    "preset": "scientist",
+    "background": "rose"
+  },
+  "greeting": "안녕하세요?"
+}
