@@ -13,10 +13,10 @@ banner:
 
 # 이번 주 함께 읽는 논문. paper를 비우면 홈에서 숨긴다.
 this_week:
-  paper: "Denoising Diffusion Probabilistic Models"
-  link: "https://arxiv.org/abs/2006.11239"
+  paper: "A Language-Guided Bayesian Optimization for Efficient LoRA Hyperparameter Search"
+  link: "https://arxiv.org/pdf/2602.11171"
   presenter: "mwkwon"
-  date: 2026-12-10
+  date: 2026-12-17
 
 latest_posts: 3
 ---
