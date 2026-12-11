@@ -1,7 +1,7 @@
 ---
 // 오른쪽 위 내 아바타 메뉴.
 //  - /write·/profile 에서 GitHub 로 로그인했으면: 내 캐릭터(참여자면 마을 캐릭터, 아직 등록 전이면 GitHub 사진)와 이름
-//    → 누르면 내 프로필 / 글쓰기 / 내 글 고치기 / 내가 쓴 글 보기 / 건의사항 / 로그아웃 (글쓰기는 위 메뉴에 없고 여기로만 간다)
+//    → 누르면 내 프로필 / 글쓰기 / 내 글 수정 / 내 글 목록 / 건의사항 / 로그아웃 (글쓰기는 위 메뉴에 없고 여기로만 간다)
 //  - 로그인 안 했으면: 랜덤 캐릭터 + "손님" → 누르면 로그인
 // 로그인 정보는 src/features/writer/auth.ts (글쓰기 화면과 같은 토큰). 화면은 브라우저에서 그린다.
 import { PRESET_IDS, pictureOf, presetLook, profileLook } from "@/features/town/avatar";
@@ -148,8 +148,8 @@ const guests = PRESET_IDS.map((p) => {
       ${item("/profile", a ? "내 프로필" : "프로필 등록")}
       <span class="user-menu-sep" role="separator"></span>
       ${item("/write", "글쓰기")}
-      ${item("/edit", "내 글 고치기")}
-      ${a ? item(`/blog/author/${esc(a.id)}`, "내가 쓴 글 보기") : ""}
+      ${item("/edit", "내 글 수정")}
+      ${a ? item(`/blog/author/${esc(a.id)}`, "내 글 목록") : ""}
       <span class="user-menu-sep" role="separator"></span>
       ${item("/board", "건의사항")}
       <span class="user-menu-sep" role="separator"></span>
