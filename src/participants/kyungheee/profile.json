@@ -1,9 +1,9 @@
 {
   "$schema": "../../../.astro/collections/profiles.schema.json",
   "joined": "2026-12-04",
-  "greeting": "안녕하세요!",
+  "greeting": "안녕하세요! 오늘은 어떤 논문 읽으러 왔어요?",
   "avatar": {
-    "preset": "musician",
-    "background": "rose"
-  }
+    "preset": "musician"
+  },
+  "now_reading": "Attention Is All You Need 다시 읽기"
 }
