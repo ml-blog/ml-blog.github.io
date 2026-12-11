@@ -4,6 +4,8 @@ on:
   # Runs on pushes targeting the default branch
   push:
     branches: [main]
+    # 건의사항 보드 메모(data/)만 바뀐 커밋은 사이트를 다시 만들 필요가 없다 (보드가 파일을 바로 읽는다)
+    paths-ignore: ["data/**"]
 
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
