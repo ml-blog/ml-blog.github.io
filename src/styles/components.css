@@ -324,15 +324,18 @@ body {
   transform-origin: 50% 100%;
 }
 @media (hover: hover) {
+  /* 올리면 공처럼 한 번 튕긴다: 빠르게 올라 천천히 멈췄다가(10px), 떨어지며 빨라지고, 닿을 때 살짝 눌렸다 작게 한 번 더 튀고 제자리 */
   .group:hover .avatar-hop {
-    animation: avatar-hop 0.45s cubic-bezier(0.3, 0.7, 0.4, 1);
+    animation: avatar-hop 0.7s linear;
   }
 }
 @keyframes avatar-hop {
-  0% { transform: translateY(0); }
-  40% { transform: translateY(-4px); }
-  70% { transform: translateY(0) scale(1.02, 0.98); }
-  100% { transform: translateY(0) scale(1); }
+  0% { transform: translateY(0) scale(1, 1); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+  35% { transform: translateY(-10px) scale(0.98, 1.02); animation-timing-function: cubic-bezier(0.55, 0, 0.8, 0.4); }
+  58% { transform: translateY(0) scale(1.05, 0.94); animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+  74% { transform: translateY(-3px) scale(1, 1); animation-timing-function: cubic-bezier(0.55, 0, 0.8, 0.4); }
+  88% { transform: translateY(0) scale(1.015, 0.985); animation-timing-function: ease-out; }
+  100% { transform: translateY(0) scale(1, 1); }
 }
 
 /* 운영체제에서 '동작 줄이기'를 켠 사람에게는 위 움직임을 모두 끈다 */
