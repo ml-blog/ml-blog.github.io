@@ -11,7 +11,7 @@
 | 무엇 | 위치 |
 | --- | --- |
 | 논문 리뷰 글 | `src/content/blog/<참여자 id>/<글 주소>.md` (파일 이름 = 글 주소 `/blog/<글 주소>/`) |
-| 웹 글쓰기 화면 (/write) | `src/features/writer/` (GitHub 토큰으로 로그인해 글·이미지·프로필·이번 주 논문을 커밋 하나로 저장) + `src/pages/write.astro` |
+| 웹 글쓰기 (/write) · 내 글 고치기 (/edit) · 내 프로필 (/profile) · 건의사항 보드 (/board, `src/features/board/`, 메모는 `data/suggestions.json`) · 홈의 이번 주 논문 바로 고치기 (`src/layouts/components/ThisWeek.astro`) | `src/features/writer/` (GitHub 토큰으로 로그인해 글·이미지·이번 주 논문, 프로필을 커밋 하나로 저장) + `src/pages/write.astro`, `src/pages/profile.astro`. 오른쪽 위 내 아바타 메뉴는 `src/layouts/components/UserMenu.astro` (로그인 정보 `src/features/writer/auth.ts`). GitHub 로그인은 GitHub App + Cloudflare Worker `auth-worker/` (배포 방법 `auth-worker/README.md`, 설정 `features.json` 의 `writing.client_id`·`auth_url`) |
 | 논문 정보 자동 채우기 | `pnpm paper:fill` (`scripts/paperFill.js`): `paper.url` 의 arXiv·DOI 로 title·authors·year·venue 채움 |
 | 글 템플릿 | 각 글 폴더의 `_template.md` (원본: `src/participants/_template/post.md`). `_` 로 시작하는 파일은 사이트에 안 올라간다 |
 | 참여자 소개 | `src/content/authors/<id>.md` |
