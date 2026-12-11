@@ -60,6 +60,8 @@ const authorsCollection = defineCollection({
   loader: glob({ pattern: "**/*.{md,mdx}", base: "src/content/authors" }),
   schema: z.object({
     ...commonFields,
+    // 한 줄 소개는 선택 (웹 프로필에서도 비워 둘 수 있다)
+    description: z.string().optional(),
     // 연락할 이메일 (선택). 프로필 페이지에 주소가 보이고, SNS 아이콘 줄에 ✉ 아이콘이 붙는다
     email: z.email("email 은 me@example.com 형식").optional(),
     social: z
