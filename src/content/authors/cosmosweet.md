@@ -1,6 +1,5 @@
 ---
-title: "ijchoi"
-description: "안녕하시렵니까"
+title: "cosmosweet"
 features: []
 social:
   - name: github
