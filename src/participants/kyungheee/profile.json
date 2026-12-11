@@ -3,6 +3,7 @@
   "joined": "2026-12-04",
   "greeting": "안녕하세요!",
   "avatar": {
-    "preset": "musician"
+    "preset": "musician",
+    "background": "rose"
   }
 }
