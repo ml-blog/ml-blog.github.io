@@ -41,7 +41,8 @@ import {
   drawRoomLabels,
 } from "./draw";
 import { buildExp, buildLab, buildLibrary, type Room } from "./interior";
-import { connectPresence, type PeerState, type Presence } from "./presence";
+import { connectPresence, type Memo, type PeerState, type Presence } from "./presence";
+import { freshToken, oauthReady, startLogin, storedToken, storedUser } from "@/features/writer/auth";
 import type { Building, Interactable, Rect, Seat, TownAuthor, TownData, TownPost } from "./types";
 import { T, buildWorld, distToRect, inRect, seeded, type World } from "./world";
 import { giscusTheme } from "../comments/theme";
@@ -116,9 +117,9 @@ const markRead = (id: string) => {
   localStorage.setItem(READ_KEY, JSON.stringify(r));
 };
 
-// 연구실 화이트보드 메모 (이 브라우저에 저장)
+// 연구실 화이트보드 메모: 마을 실시간 방에 붙으면 모두와 나누고, 못 붙으면 이 브라우저에만 저장
 const MEMO_KEY = "ml-blog-town-memos";
-type Memo = { text: string; name: string; at: number };
+const idOf = (login: string) => login.toLowerCase().replace(/[^a-z0-9-]/g, "");
 const loadMemos = (lab: string): Memo[] => {
   const all = readJson<Memo[]>(MEMO_KEY);
   return Array.isArray(all[lab]) ? all[lab] : [];
@@ -169,6 +170,13 @@ export function mountTown(root: HTMLElement): () => void {
   const editor = root.querySelector<HTMLElement>("[data-town-editor]")!;
 
   const me = loadMe();
+  // 로그인한 참여자는 마을에서도 내 프로필 이름·캐릭터로 다닌다 (다른 사람에게도 그렇게 보인다)
+  const signedIn = storedToken() ? storedUser() : null;
+  const myAuthor = signedIn ? data.authors.find((a) => a.id === idOf(signedIn.login)) : undefined;
+  if (myAuthor) {
+    me.name = myAuthor.name;
+    me.look = profileLook(myAuthor.look, myAuthor.id);
+  } else if (signedIn) me.name = signedIn.login; // 로그인했지만 프로필 등록 전: GitHub 아이디로
   // 마을에서 방금 올려 아직 배포되지 않은 글 (배포된 목록에 나타나면 지운다)
   const pendingIds = new Set<string>();
   const paintEditBtn = () => {
@@ -194,6 +202,10 @@ export function mountTown(root: HTMLElement): () => void {
   const keys = new Set<string>();
   const peers = new Map<string, Peer>();
   let presence: Presence | null = null;
+  // 마을 실시간 방에서 받은 연구실 메모
+  const sharedMemos = new Map<string, Memo[]>();
+  const memosOf = (lab: string): Memo[] => (presence?.shared ? (sharedMemos.get(lab) ?? []) : loadMemos(lab));
+  const myLogin = () => presence?.me?.()?.login ?? null;
   let alive = true;
   // 건물 안에 들어가 있으면 room 이 채워진다
   let room: Room | null = null;
@@ -230,6 +242,9 @@ export function mountTown(root: HTMLElement): () => void {
         latest: [...b.posts].sort((p, q) => q.date.localeCompare(p.date))[0],
       };
     });
+  // 그 참여자가 지금 직접 접속해 있으면(나 자신이거나 로그인한 다른 사람) 대신 돌아다니던 NPC 는 숨긴다
+  const shownNpcs = () =>
+    npcs.filter((n) => !(myAuthor && n.authorId === myAuthor.id) && ![...peers.values()].some((p) => p.login === n.authorId));
 
   // ---------- 화면 크기 ----------
   let vw = 0;
@@ -298,7 +313,7 @@ export function mountTown(root: HTMLElement): () => void {
         best = it;
       }
     }
-    for (const n of room ? [] : npcs) {
+    for (const n of room ? [] : shownNpcs()) {
       const d = Math.hypot(n.x - player.x, n.y - player.y) - 14;
       if (d < bd) {
         bd = d;
@@ -421,24 +436,34 @@ export function mountTown(root: HTMLElement): () => void {
           <p class="town-panel-text">논문에 대한 생각, 다음에 읽고 싶은 논문, 마을에 바라는 점을 자유롭게 남겨 주세요.</p>
           <div class="town-panel-actions"><button type="button" class="btn btn-primary btn-sm" data-town-opinion>의견 보기·남기기 <span class="opacity-60">(Enter)</span></button></div>`;
     } else if (f.kind === "memo") {
-      const memos = loadMemos(f.lab);
-      html = `<p class="town-panel-kicker">🖊️ 화이트보드</p>
-        <form data-town-memo class="town-memo-form">
-          <input class="town-memo-input" name="memo" maxlength="60" autocomplete="off" placeholder="화이트보드에 메모 붙이기" aria-label="메모" />
+      const memos = memosOf(f.lab);
+      const shared = !!presence?.shared;
+      const login = myLogin();
+      const owner = data.authors.find((a) => a.id === f.lab);
+      const canWrite = !shared || !!login;
+      const canDel = (m: Memo) => !shared || (!!login && (idOf(m.login ?? "") === idOf(login) || f.lab === idOf(login)));
+      html = `<p class="town-panel-kicker">🖊️ ${owner ? `${esc(owner.name)} 연구실 ` : ""}화이트보드</p>
+        ${
+          canWrite
+            ? `<form data-town-memo class="town-memo-form">
+          <input class="town-memo-input" name="memo" maxlength="60" autocomplete="off" placeholder="${owner && login && f.lab !== idOf(login) ? `${esc(owner.name)}님에게 메모 남기기` : "화이트보드에 메모 붙이기"}" aria-label="메모" />
           <button type="submit" class="btn btn-primary btn-sm">붙이기</button>
-        </form>
+        </form>`
+            : `<p class="town-panel-text">로그인한 멤버는 여기에 메모를 남길 수 있어요.</p>
+        <div class="town-panel-actions"><button type="button" class="btn btn-primary btn-sm" data-town-login>GitHub 로 로그인</button></div>`
+        }
         ${
           memos.length
             ? `<ul class="town-memos">${memos
                 .map(
                   (m, i) => `<li><span>${esc(m.text)}</span><small>${esc(m.name)} · ${day(new Date(m.at).toISOString())}</small>
-                  <button type="button" data-memo-del="${i}" aria-label="메모 지우기">×</button></li>`,
+                  ${canDel(m) ? `<button type="button" data-memo-del="${esc(shared ? (m.id ?? "") : String(i))}" aria-label="메모 지우기">×</button>` : ""}</li>`,
                 )
                 .reverse()
                 .join("")}</ul>`
             : ""
         }
-        <p class="town-memo-note">메모는 이 브라우저에만 저장돼요 · 최대 60자</p>`;
+        <p class="town-memo-note">${shared ? "연구실 주인과 마을에 오는 모두에게 보여요 · 쓴 사람과 연구실 주인이 지울 수 있어요" : "메모는 이 브라우저에만 저장돼요"} · 최대 60자</p>`;
     } else if (f.kind === "kiosk") {
       html = `<p class="town-panel-kicker">🔎 논문 검색대</p>
         <p class="town-panel-text">제목·카테고리·글쓴이로 찾으면 그 논문이 꽂힌 책장으로 데려다 줘요.</p>
@@ -574,6 +599,7 @@ export function mountTown(root: HTMLElement): () => void {
         : b.kind === "exp"
           ? buildExp(b, rw, rh)
           : buildLab(b, rw, rh);
+    if (b.kind === "lab" && b.author) presence?.askMemos?.(b.author.id);
     roomBg = renderRoom(room, phase.night);
     player.x = at?.x ?? room.spawn.x;
     player.y = at?.y ?? room.spawn.y;
@@ -618,9 +644,17 @@ export function mountTown(root: HTMLElement): () => void {
     else if (el.closest("[data-town-next]")) nextRec();
     else if (el.closest("[data-town-opinion]")) activate(focus);
     else if (el.closest("[data-town-find]")) search.focus();
-    else if (el.closest("[data-memo-del]") && focus && !isNpc(focus) && focus.kind === "memo") {
+    else if (el.closest("[data-town-login]")) {
+      if (oauthReady()) startLogin();
+      else location.href = "/profile";
+    } else if (el.closest("[data-memo-del]") && focus && !isNpc(focus) && focus.kind === "memo") {
+      const key = el.closest<HTMLElement>("[data-memo-del]")!.dataset.memoDel!;
+      if (presence?.shared) {
+        if (confirm("이 메모를 삭제할까요?")) presence.delMemo?.(focus.lab, key);
+        return;
+      }
       const memos = loadMemos(focus.lab);
-      memos.splice(Number(el.closest<HTMLElement>("[data-memo-del]")!.dataset.memoDel), 1);
+      memos.splice(Number(key), 1);
       saveMemos(focus.lab, memos);
       renderPanel();
     }
@@ -633,6 +667,11 @@ export function mountTown(root: HTMLElement): () => void {
     const input = form.querySelector("input")!;
     const text = input.value.trim().slice(0, 60);
     if (!text) return;
+    if (presence?.shared) {
+      presence.addMemo?.(focus.lab, text, me.name);
+      input.value = "";
+      return;
+    }
     saveMemos(focus.lab, [...loadMemos(focus.lab), { text, name: me.name, at: Date.now() }]);
     renderPanel();
     panel.querySelector<HTMLInputElement>("[data-town-memo] input")?.focus();
@@ -701,7 +740,7 @@ export function mountTown(root: HTMLElement): () => void {
   const onPointerDown = (ev: PointerEvent) => {
     canvas.focus();
     const p = toWorld(ev);
-    const npc = room ? undefined : npcs.find((n) => Math.hypot(n.x - p.x, n.y - 18 - p.y) < 22);
+    const npc = room ? undefined : shownNpcs().find((n) => Math.hypot(n.x - p.x, n.y - 18 - p.y) < 22);
     const hit: Focus | undefined = npc ?? area().interactables.find((it) => inRect(p.x, p.y, hitRect(it)));
     if (hit && focus === hit) return activate(hit);
     if (sitting) stand();
@@ -890,7 +929,7 @@ export function mountTown(root: HTMLElement): () => void {
       lastSentPos = pos;
     }
   };
-  connectPresence(data.realtime, (s) => {
+  const onPeer = (s: PeerState) => {
     if (!alive || s.id === me.id) return;
     if (s.leave) {
       peers.delete(s.id);
@@ -900,11 +939,38 @@ export function mountTown(root: HTMLElement): () => void {
     s.name = String(s.name ?? "손님").slice(0, 12);
     s.look = s.look ? cleanLook(s.look, prev?.look ?? presetFromSeed(String(s.id))) : (prev?.look ?? presetFromSeed(String(s.id)));
     peers.set(s.id, { ...s, rx: prev?.rx ?? s.x, ry: prev?.ry ?? s.y, seen: performance.now() });
-  }).then((p) => {
-    if (!alive) return p.close();
-    presence = p;
-    broadcast(true);
-  });
+  };
+  const labNow = () => (room && lastBuilding?.kind === "lab" ? lastBuilding.author?.id : undefined);
+  (async () => ({ ...data.realtime, token: signedIn ? await freshToken().catch(() => null) : null }))()
+    .then((cfg) =>
+      connectPresence(cfg, {
+        onState: onPeer,
+        // 서버가 정해 준 내 id (같은 계정 탭 여러 개도 따로)
+        onWelcome: (id) => {
+          me.id = id;
+          const lab = labNow();
+          if (lab) presence?.askMemos?.(lab);
+          broadcast(true);
+        },
+        onMemos: (lab, memos) => {
+          sharedMemos.set(lab, memos);
+          memoCache = null;
+          if (focus && !isNpc(focus) && focus.kind === "memo" && focus.lab === lab) {
+            renderPanel();
+            panel.querySelector<HTMLInputElement>("[data-town-memo] input")?.focus();
+          }
+        },
+        onError: (m) => toast(m),
+      }),
+    )
+    .then((p) => {
+      if (!alive) return p.close();
+      presence = p;
+      const lab = labNow();
+      if (lab) p.askMemos?.(lab);
+      broadcast(true);
+      renderPanel();
+    });
   const heartbeat = window.setInterval(() => broadcast(), 1000);
   const leave = () => presence?.send({ ...myState(), leave: true });
   window.addEventListener("pagehide", leave);
@@ -1078,7 +1144,7 @@ export function mountTown(root: HTMLElement): () => void {
   const loadMemosCached = (lab: string) => {
     const now = performance.now();
     if (!memoCache || memoCache.lab !== lab || now - memoCache.at > 500)
-      memoCache = { lab, at: now, memos: loadMemos(lab).map((m) => m.text) };
+      memoCache = { lab, at: now, memos: memosOf(lab).map((m) => m.text) };
     return memoCache.memos;
   };
   const focused = (pred: (f: Interactable) => boolean) => !!focus && !isNpc(focus) && pred(focus);
@@ -1198,7 +1264,7 @@ export function mountTown(root: HTMLElement): () => void {
       for (const b of world.bushes) list.push({ y: b.y, fn: () => drawBush(g, b) });
       for (const fe of world.fences) list.push({ y: fe.y + fe.h, fn: () => drawFence(g, fe) });
       list.push({ y: world.sign.y, fn: () => drawSignpost(g, world.sign.x, world.sign.y, "🌲 연구의 숲") });
-      for (const n of npcs) list.push({ y: n.y, fn: () => drawPerson(g, n.x, n.y, n.look, n.moving, t, n.dir, { seed: n.authorId }) });
+      for (const n of shownNpcs()) list.push({ y: n.y, fn: () => drawPerson(g, n.x, n.y, n.look, n.moving, t, n.dir, { seed: n.authorId }) });
     }
     for (const p of others)
       list.push({ y: p.sit ? p.ry + 3 : p.ry, fn: () => drawPerson(g, p.rx, p.ry, p.look, p.moving, t, p.dir, { sit: p.sit, seed: p.id }) });
@@ -1241,7 +1307,7 @@ export function mountTown(root: HTMLElement): () => void {
     ctx.translate(-ox, -oy);
 
     // 이름표·말풍선은 맨 위
-    for (const n of room ? [] : npcs) {
+    for (const n of room ? [] : shownNpcs()) {
       drawNameTag(ctx, n.x, n.y, n.name);
       if (focus === n) drawBubble(ctx, n.x, n.y, "최근 글 읽기");
     }
@@ -1327,7 +1393,7 @@ export function mountTown(root: HTMLElement): () => void {
       mctx.arc(ox + x * s, oy + y * s, r, 0, Math.PI * 2);
       mctx.fill();
     };
-    for (const n of npcs) dot(n.x, n.y, "#ffffff", 2.5);
+    for (const n of shownNpcs()) dot(n.x, n.y, "#ffffff", 2.5);
     for (const pr of samePeers()) dot(pr.rx, pr.ry, shade(pictureOf(pr.look).bg, -0.35), 2.5);
     dot(player.x, player.y, "#3b2d26", 3.5);
   };

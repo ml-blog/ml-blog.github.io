@@ -30,7 +30,8 @@ export type TownData = {
   authors: TownAuthor[];
   thisWeek?: { paper?: string; link?: string; presenter?: string; date?: string };
   likes: Record<string, number>;
-  realtime: { supabaseUrl?: string; supabaseKey?: string };
+  // townUrl: 로그인 서버(auth-worker)의 마을 실시간 방 wss 주소
+  realtime: { supabaseUrl?: string; supabaseKey?: string; townUrl?: string };
   // 마을 안 글쓰기: 이 저장소에 바로 커밋한다. authUrl 이 있으면 "GitHub 로 로그인" 버튼을 쓴다
   // 실험실 의견 게시판 (giscus, features.json 의 comments 설정)
   comments?: { repo: string; repoId: string; category: string; categoryId: string; lang: string };

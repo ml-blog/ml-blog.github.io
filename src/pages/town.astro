@@ -31,6 +31,8 @@ const town: TownData = {
   realtime: {
     supabaseUrl: features.town.supabase_url || undefined,
     supabaseKey: features.town.supabase_anon_key || undefined,
+    // 같이 접속·연구실 메모: 로그인 서버(auth-worker)의 /town (WebSocket)
+    townUrl: features.writing.auth_url ? `${features.writing.auth_url.replace(/^http/, "ws").replace(/\/$/, "")}/town` : undefined,
   },
 };
 ---
