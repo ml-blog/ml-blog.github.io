@@ -1,7 +1,7 @@
 // /write 글쓰기 · /profile 내 프로필 화면: GitHub 토큰으로 로그인하면 이 저장소에 바로 커밋한다.
 // 두 화면은 같은 로그인(토큰)을 쓰고, 오른쪽 위 내 아바타 메뉴(src/layouts/components/UserMenu.astro)도 이 로그인을 본다.
 //  - 새 논문 리뷰        → src/content/blog/<id>/<주소>.md (+ 이미지 src/content/blog/<id>/img/)
-//  - 내 글 고치기        → 같은 파일을 Markdown 그대로 고친다 (이미지 추가 가능)
+//  - 내 글 수정        → 같은 파일을 Markdown 그대로 고친다 (이미지 추가 가능)
 //  - 이번 주 논문은 홈 화면에서 바로 고친다 (src/features/writer/thisWeek.ts)
 //  - 프로필 (/profile)   → src/content/authors/<id>.md + src/participants/<id>/profile.json
 // 한 번 저장 = 커밋 하나. 커밋되면 GitHub Actions 가 검사·빌드·배포를 한다 (1~2분).
@@ -153,7 +153,7 @@ function buildAuthorMarkdown(f: { name: string; description: string; github: str
 export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode = "write") {
   let token = storedToken();
   let user: User | null = null;
-  // 화면 하나에 하나만: /write 글쓰기, /edit 내 글 고치기, /profile 내 프로필 (오른쪽 위 내 아바타 메뉴에서 간다)
+  // 화면 하나에 하나만: /write 글쓰기, /edit 내 글 수정, /profile 내 프로필 (오른쪽 위 내 아바타 메뉴에서 간다)
   let tab: Tab = mode === "profile" ? "profile" : mode === "edit" ? "edit" : "post";
   let busy = false;
   let uploads: Upload[] = [];
@@ -298,7 +298,28 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
 
   // ---------- 화면 조각 ----------
   const errorBox = (msg: string) => (msg ? `<p class="writer-error" role="alert">${esc(msg)}</p>` : "");
-  const okBox = (msg: string) => (msg ? `<p class="writer-ok" role="status">${msg}</p>` : "");
+  // 저장·올리기가 끝나면 화면 아래에 잠깐 뜨는 알림 (몇 초 뒤 저절로 사라진다)
+  const done = (title: string, note: string, link?: { href: string; label: string }) =>
+    `<span class="writer-toast-check" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="writer-toast-text"><b>${title}</b><small>${note}</small></span>
+    ${link ? `<a class="writer-toast-link" href="${esc(link.href)}">${esc(link.label)}</a>` : ""}`;
+  let toastTimer = 0;
+  const toast = (html: string) => {
+    document.querySelector(".writer-toast")?.remove();
+    clearTimeout(toastTimer);
+    if (!html) return;
+    const t = document.createElement("div");
+    t.className = "writer-toast";
+    t.setAttribute("role", "status");
+    t.innerHTML = `${html}<button type="button" class="writer-toast-close" aria-label="닫기">×</button>`;
+    el.append(t);
+    const close = () => {
+      t.classList.add("is-out");
+      setTimeout(() => t.remove(), 250);
+    };
+    t.querySelector("button")!.addEventListener("click", close);
+    toastTimer = window.setTimeout(close, 7000);
+  };
 
   const renderLogin = (msg = "") => {
     el.innerHTML = `<div class="writer-card writer-login">
@@ -392,7 +413,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       </form>`;
   };
 
-  // 내 글 고치기: Papers 화면처럼 내 글 카드 목록 → 누르면 그 글 편집기
+  // 내 글 수정: Papers 화면처럼 내 글 카드 목록 → 누르면 그 글 편집기
   // 카드는 write.astro 가 빌드 때 썸네일까지 그려 둔 <template data-writer-cards> 에서 내 것만 꺼내 쓴다
   const editForm = () => {
     const mine = data.posts.filter((p) => p.author === myId());
@@ -477,10 +498,9 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     return `<form data-w-profile class="writer-form writer-profile">
       <aside class="writer-profile-side">
         <div class="writer-profile-card">
-          <button type="button" class="writer-profile-pic" data-w-pv-pic data-w-look-toggle aria-expanded="false" aria-label="캐릭터 바꾸기" title="캐릭터 바꾸기" style="background:${esc(look.bg)}"><img src="${presetPhotoUrl(look.preset)}" alt="" width="128" height="128" /><span class="writer-profile-edit" aria-hidden="true">바꾸기</span></button>
+          <span class="writer-profile-pic-wrap"><button type="button" class="writer-profile-pic" data-w-pv-pic data-w-look-toggle aria-expanded="false" aria-label="캐릭터 바꾸기" style="background:${esc(look.bg)}"><img src="${presetPhotoUrl(look.preset)}" alt="" width="128" height="128" /><span class="writer-profile-edit" aria-hidden="true">바꾸기</span></button></span>
           <b class="writer-profile-name" data-w-pv="name">${esc(name)}</b>
           <span class="writer-profile-id">@${esc(myId())}</span>
-          <span class="writer-profile-hint">캐릭터를 누르면 바꿀 수 있어요</span>
           <p class="writer-profile-desc" data-w-pv="description" data-empty="한 줄 소개">${esc(a?.description ?? "")}</p>
         </div>
         <div class="writer-profile-music" data-w-pv-music>${musicPreview(a?.music)}</div>
@@ -492,7 +512,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
         <label>마을 인사말 (선택)<input name="greeting" maxlength="60" value="${esc(a?.greeting ?? "")}" placeholder="안녕하세요! 오늘은 어떤 논문 읽으러 왔어요?" /></label>
         <label>요즘 읽는 논문 (선택)<input name="nowReading" maxlength="60" value="${esc(a?.nowReading ?? "")}" /></label>
         <label>음악 (YouTube·Spotify 주소, 선택)<input name="music" type="url" value="${esc(a?.music ?? "")}" /></label>
-        <label>자기소개 (Markdown)<textarea name="body" rows="7" placeholder="어떤 분야에 관심 있는지, 무엇을 읽고 싶은지">${esc(bodyOf(profileFiles.md?.text))}</textarea></label>
+        <label>자기소개 (선택)<textarea name="body" rows="7" placeholder="어떤 분야에 관심 있는지, 무엇을 읽고 싶은지">${esc(bodyOf(profileFiles.md?.text))}</textarea></label>
         <div data-w-msg></div>
         <div class="writer-actions"><span></span><button type="submit" class="btn btn-primary btn-sm" data-w-submit>${a ? "저장" : "등록"}</button></div>
       </div>
@@ -504,7 +524,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     editing = null;
     const body =
       tab === "post" ? postForm() : tab === "edit" ? editForm() : `<p class="writer-text">프로필 불러오는 중…</p>`;
-    el.innerHTML = `<div class="writer-card">${head()}${okBox(msg)}${body}</div>`;
+    el.innerHTML = `<div class="writer-card">${head()}${body}</div>`;
     if (tab === "profile") {
       let err = "";
       try {
@@ -513,11 +533,12 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       } catch (e) {
         err = (e as Error).message;
       }
-      el.innerHTML = `<div class="writer-card">${head()}${okBox(msg)}${profileForm()}</div>`;
+      el.innerHTML = `<div class="writer-card">${head()}${profileForm()}</div>`;
       if (err) showMsg(err);
     }
     if (tab === "post") wireSlug();
     if (tab === "edit") fillPostList();
+    toast(msg);
   };
 
   const showMsg = (msg: string) => {
@@ -644,7 +665,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     await commit([{ path, text: md }, ...files], `Add review: ${v("paperTitle") || title}`);
     data.posts.push({ id, title, author, path });
     if (!data.categories.includes(v("category"))) data.categories.push(v("category"));
-    return `✅ 올렸어요 · 1~2분 뒤 <a href="/blog/${esc(id)}">/blog/${esc(id)}</a> 에 나타나요`;
+    return done("글을 올렸어요", "1~2분 뒤 사이트에 나타나요", { href: `/blog/${id}/`, label: "글 보기" });
   };
 
   // 내 글 카드를 목록에 넣는다. 빌드 뒤에 올린 글·초안처럼 카드가 없는 글은 제목만 있는 카드로
@@ -712,7 +733,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     const { files, body } = await imageFiles(editing.author, text);
     const id = editing.path.split("/").pop()!.replace(/\.md$/, "");
     await commit([{ path: editing.path, text: body.endsWith("\n") ? body : body + "\n" }, ...files], `Update review: ${id}`);
-    return `✅ 저장했어요 · 1~2분 뒤 <a href="/blog/${esc(id)}">/blog/${esc(id)}</a> 에 반영돼요`;
+    return done("저장했어요", "1~2분 뒤 사이트에 반영돼요", { href: `/blog/${id}/`, label: "글 보기" });
   };
 
   const saveProfile = async (form: HTMLFormElement) => {
@@ -765,7 +786,9 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     } catch {
       /* 무시 */
     }
-    return isNew ? `🙋 ${esc(v("name"))} 님, 환영해요! 1~2분 뒤 Crew 와 마을에 나타나요` : "🙋 프로필을 저장했어요 · 1~2분 뒤 반영돼요";
+    return isNew
+      ? done(`${esc(v("name"))} 님, 환영해요!`, "1~2분 뒤 Crew 와 마을에 나타나요")
+      : done("프로필을 저장했어요", "1~2분 뒤 사이트에 반영돼요", { href: `/crew/${myId()}/`, label: "보러 가기" });
   };
 
   const open = async () => {
