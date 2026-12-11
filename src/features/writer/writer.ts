@@ -163,6 +163,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
   const gh = async (path: string, init: RequestInit = {}, again = true): Promise<Response> => {
     const r = await fetch(`${API}${path}`, {
       ...init,
+      // 브라우저가 1분 동안 기억해 둔 옛 응답(이전 커밋 등)을 쓰면 저장이 "not a fast forward" 로 막힌다
+      cache: "no-store",
       headers: {
         Accept: "application/vnd.github+json",
         Authorization: `Bearer ${token}`,
@@ -209,7 +211,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
 
   // 파일 여러 개를 커밋 하나로 (Git Data API). 그 사이 다른 커밋이 끼어들면 한 번 다시 한다
   type NewFile = { path: string; text?: string; base64?: string };
-  const commit = async (files: NewFile[], message: string, retry = true): Promise<void> => {
+  // 그사이 다른 사람(건의사항 메모 등)이 먼저 커밋했으면 최신 커밋 위에 다시 쌓아 몇 번 더 해 본다
+  const commit = async (files: NewFile[], message: string, tries = 3): Promise<void> => {
     const ref = await ghJson(`${repo}/git/ref/heads/${encodeURIComponent(data.branch)}`);
     const head = ref.object.sha as string;
     const parent = await ghJson(`${repo}/git/commits/${head}`);
@@ -224,7 +227,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     try {
       await ghJson(`${repo}/git/refs/heads/${encodeURIComponent(data.branch)}`, "PATCH", { sha: c.sha });
     } catch (e) {
-      if (retry && (e as { status?: number }).status === 422) return commit(files, message, false);
+      if (tries > 1 && (e as { status?: number }).status === 422) return commit(files, message, tries - 1);
+      if ((e as { status?: number }).status === 422) throw new Error("그사이 다른 저장이 겹쳤어요. 잠시 뒤 다시 저장해 주세요.");
       throw e;
     }
   };
