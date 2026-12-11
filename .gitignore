@@ -34,3 +34,6 @@ tsconfig.tsbuildinfo
 # 아바타 생성 키트 작업 폴더
 src/avatars/avatar-generation-kit/raw/
 src/avatars/avatar-generation-kit/output/
+
+# Cloudflare Worker (auth-worker) 로컬 파일
+.wrangler/

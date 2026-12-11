@@ -51,6 +51,9 @@
   "writing": {
     "enable": true,
     "repo": "ml-blog/ml-blog.github.io",
-    "branch": "main"
+    "branch": "main",
+    "client_id": "Iv23ligbxJUjqwMuONyx",
+    "auth_url": "https://ml-blog-auth.rkh97.workers.dev",
+    "org": "ml-blog"
   }
 }

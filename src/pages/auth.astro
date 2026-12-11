@@ -1,0 +1,44 @@
+---
+// GitHub 로그인에서 돌아오는 곳 (GitHub App 의 Callback URL = <사이트>/auth).
+// 받은 code 를 토큰으로 바꾸고 로그인하기 전 페이지로 돌아간다 (src/features/writer/auth.ts)
+import Base from "@/layouts/Base.astro";
+import "@/features/writer/writer.css";
+---
+
+<Base title="Login" description="GitHub 로그인">
+  <section class="section">
+    <div class="container">
+      <div class="writer">
+        <div class="writer-card writer-login" data-auth-box>
+          <p class="writer-text">GitHub 로그인 확인 중…</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { finishLogin } from "@/features/writer/auth";
+
+  const esc = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+  // ClientRouter 로 들어와도 한 번만 처리한다
+  let done = false;
+  document.addEventListener("astro:page-load", async () => {
+    const box = document.querySelector<HTMLElement>("[data-auth-box]");
+    if (!box || done) return;
+    done = true;
+    const params = new URLSearchParams(location.search);
+    // 주소창에서 code 를 지운다 (새로 고침·공유해도 다시 쓰이지 않게)
+    history.replaceState(null, "", "/auth");
+    try {
+      const back = await finishLogin(params);
+      location.replace(back);
+    } catch (e) {
+      box.innerHTML = `<h2 class="writer-title">로그인하지 못했어요</h2>
+        <p class="writer-error" role="alert">${esc((e as Error).message)}</p>
+        <p class="writer-text"><a class="writer-link" href="/write">글쓰기 화면으로 돌아가기</a></p>`;
+    }
+  });
+</script>

@@ -1,0 +1,14 @@
+# ML Blog GitHub 로그인 도우미 (Cloudflare Worker). 배포: auth-worker/README.md
+name = "ml-blog-auth"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+# 미리보기 주소는 쓰지 않는다
+preview_urls = false
+
+[vars]
+# GitHub App (ml-blog 조직 → Settings → Developer settings → GitHub Apps → ml-blog-app) 의 Client ID. 공개돼도 되는 값
+GITHUB_CLIENT_ID = "Iv23ligbxJUjqwMuONyx"
+# 로그인 요청을 받아 줄 사이트 주소 (쉼표로 구분). 내 컴퓨터 테스트용 localhost 포함
+ALLOWED_ORIGINS = "https://ml-blog.github.io,http://localhost:4321"
+# 비밀키 GITHUB_CLIENT_SECRET 은 여기에 적지 않는다: pnpm dlx wrangler secret put GITHUB_CLIENT_SECRET --config auth-worker/wrangler.toml
