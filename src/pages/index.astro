@@ -2,6 +2,7 @@
 import AuthorAvatar from "@/components/AuthorAvatar.astro";
 import ImageMod from "@/components/ImageMod.astro";
 import PostHeatmap from "@/components/PostHeatmap.astro";
+import ThisWeek from "@/components/ThisWeek.astro";
 import Base from "@/layouts/Base.astro";
 import { authorName, getAuthorMap, getAuthors } from "@/lib/authors";
 import { getListPage } from "@/lib/contentParser.astro";
@@ -41,33 +42,8 @@ const authorMap = await getAuthorMap();
           )
         }
       </div>
-      {
-        this_week?.paper && (
-          <div class="mt-8 flex flex-col gap-1 rounded-lg bg-light px-5 py-3 text-sm leading-[1.57] md:mt-10 md:flex-row md:items-center md:gap-4 dark:bg-darkmode-light">
-            <span class="inline-flex shrink-0 items-center gap-2 font-semibold text-text-dark dark:text-darkmode-text-dark">
-              <FaBookOpen className="h-4 w-4" />
-              이번 주 함께 읽는 논문
-            </span>
-            {this_week.link ? (
-              <a class="min-w-0 truncate underline underline-offset-4" href={this_week.link} target="_blank" rel="noopener noreferrer">
-                {this_week.paper}
-              </a>
-            ) : (
-              <span class="min-w-0 truncate">{this_week.paper}</span>
-            )}
-            {(this_week.presenter || this_week.date) && (
-              <span class="shrink-0 text-text-light md:ml-auto dark:text-darkmode-text-light">
-                {[
-                  this_week.presenter && `발표 ${authorName(authorMap, this_week.presenter)}`,
-                  this_week.date && dateFormat(this_week.date),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            )}
-          </div>
-        )
-      }
+      <!-- 이번 주 함께 읽는 논문: 로그인하면 [수정] 으로 바로 고친다 -->
+      <ThisWeek week={this_week} />
     </div>
   </section>
 

@@ -1,0 +1,301 @@
+---
+// 홈의 "이번 주 함께 읽는 논문" 줄. 로그인한 사람에게는 [수정] 이 보이고, 누르면 그 자리에서 고쳐 저장한다.
+// 값: src/content/homepage/-index.md 의 this_week · 저장: src/features/writer/thisWeek.ts
+import { authorName, getAuthorMap, getAuthors } from "@/lib/authors";
+import dateFormat from "@/lib/utils/dateFormat";
+import { FaBookOpen } from "react-icons/fa6";
+
+interface Props {
+  week?: { paper?: string; link?: string; presenter?: string; date?: Date };
+}
+const { week } = Astro.props;
+const authorMap = await getAuthorMap();
+const authors = (await getAuthors()).map((a) => ({ id: a.id, name: a.data.title }));
+const data = {
+  paper: week?.paper ?? "",
+  link: week?.link ?? "",
+  presenter: week?.presenter ?? "",
+  date: week?.date ? week.date.toISOString().slice(0, 10) : "",
+};
+const meta = [week?.presenter && `발표 ${authorName(authorMap, week.presenter)}`, week?.date && dateFormat(week.date)]
+  .filter(Boolean)
+  .join(" · ");
+---
+
+<div class="this-week" data-this-week={JSON.stringify({ week: data, authors })} hidden={!data.paper}>
+  <span class="this-week-label">
+    <FaBookOpen className="h-4 w-4" />
+    이번 주 함께 읽는 논문
+  </span>
+  <div class="this-week-body" data-tw-body>
+    {
+      data.link ? (
+        <a class="this-week-paper underline underline-offset-4" href={data.link} target="_blank" rel="noopener noreferrer">
+          {data.paper}
+        </a>
+      ) : (
+        <span class="this-week-paper">{data.paper}</span>
+      )
+    }
+    {meta && <span class="this-week-meta">{meta}</span>}
+  </div>
+  <button type="button" class="this-week-edit" data-tw-edit hidden>수정</button>
+</div>
+
+<script>
+  import { AUTH_EVENT, storedToken, storedUser } from "@/features/writer/auth";
+  import { saveThisWeek, type ThisWeek } from "@/features/writer/thisWeek";
+
+  type Data = { week: ThisWeek; authors: { id: string; name: string }[] };
+
+  const esc = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  const loggedIn = () => Boolean(storedToken() && storedUser());
+
+  function viewHtml(d: Data) {
+    const w = d.week;
+    const name = d.authors.find((a) => a.id === w.presenter)?.name ?? w.presenter;
+    const meta = [w.presenter && `발표 ${name}`, w.date && w.date.replace(/-/g, ".")].filter(Boolean).join(" · ");
+    const paper = w.link
+      ? `<a class="this-week-paper underline underline-offset-4" href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${esc(w.paper)}</a>`
+      : `<span class="this-week-paper">${esc(w.paper || "아직 정하지 않았어요")}</span>`;
+    return `${paper}${meta ? `<span class="this-week-meta">${esc(meta)}</span>` : ""}`;
+  }
+
+  function formHtml(d: Data) {
+    const w = d.week;
+    const opts = [`<option value="">(정하지 않음)</option>`]
+      .concat(d.authors.map((a) => `<option value="${esc(a.id)}"${a.id === w.presenter ? " selected" : ""}>${esc(a.name)}</option>`))
+      .join("");
+    return `<form class="this-week-form" data-tw-form>
+      <label class="this-week-wide">논문 제목<input name="paper" required value="${esc(w.paper)}" placeholder="Denoising Diffusion Probabilistic Models" /></label>
+      <label class="this-week-wide">링크 (선택)<input name="link" type="url" value="${esc(w.link)}" placeholder="https://arxiv.org/abs/…" /></label>
+      <label>발표<select name="presenter">${opts}</select></label>
+      <label>날짜<input name="date" type="date" value="${esc(w.date)}" /></label>
+      <p class="this-week-msg" data-tw-msg role="status"></p>
+      <div class="this-week-actions">
+        <button type="button" class="btn btn-outline-primary btn-sm" data-tw-cancel>취소</button>
+        <button type="submit" class="btn btn-primary btn-sm" data-tw-save>저장</button>
+      </div>
+    </form>`;
+  }
+
+  function setup(root: HTMLElement) {
+    const d = JSON.parse(root.dataset.thisWeek!) as Data;
+    const body = root.querySelector<HTMLElement>("[data-tw-body]")!;
+    const edit = root.querySelector<HTMLButtonElement>("[data-tw-edit]")!;
+    let editing = false;
+
+    // 로그인했으면 [수정] 을 보이고, 아직 정해진 논문이 없어도 줄을 보여 준다
+    const sync = () => {
+      const on = loggedIn();
+      edit.hidden = !on || editing;
+      root.hidden = !d.week.paper && !on;
+      if (!on && editing) close();
+    };
+    const close = () => {
+      editing = false;
+      root.classList.remove("is-editing");
+      body.innerHTML = viewHtml(d);
+      sync();
+    };
+
+    edit.addEventListener("click", () => {
+      editing = true;
+      root.classList.add("is-editing");
+      body.innerHTML = formHtml(d);
+      sync();
+      body.querySelector<HTMLInputElement>("input[name=paper]")?.focus();
+    });
+    body.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("[data-tw-cancel]")) close();
+    });
+    body.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") close();
+    });
+    body.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target as HTMLFormElement;
+      const v = (n: string) => ((form.elements.namedItem(n) as HTMLInputElement).value ?? "").trim();
+      const next: ThisWeek = { paper: v("paper"), link: v("link"), presenter: v("presenter"), date: v("date") };
+      const save = form.querySelector<HTMLButtonElement>("[data-tw-save]")!;
+      const msg = form.querySelector<HTMLElement>("[data-tw-msg]")!;
+      save.disabled = true;
+      save.textContent = "저장하는 중…";
+      msg.className = "this-week-msg";
+      msg.textContent = "";
+      try {
+        await saveThisWeek(next);
+        d.week = next;
+        close();
+        const done = document.createElement("span");
+        done.className = "this-week-meta this-week-done";
+        done.textContent = "저장했어요 · 1~2분 뒤 모두에게 보여요";
+        body.append(done);
+      } catch (err) {
+        save.disabled = false;
+        save.textContent = "저장";
+        msg.className = "this-week-msg is-error";
+        msg.textContent = (err as Error).message;
+      }
+    });
+
+    sync();
+    window.addEventListener(AUTH_EVENT, sync);
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    document.querySelectorAll<HTMLElement>("[data-this-week]:not([data-ready])").forEach((root) => {
+      root.dataset.ready = "";
+      setup(root);
+    });
+  });
+</script>
+
+<style>
+  .this-week {
+    --t-body: var(--color-body);
+    --t-light: var(--color-light);
+    --t-border: var(--color-border);
+    --t-dark: var(--color-text-dark);
+    --t-muted: var(--color-text-light);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 2rem;
+    padding: 0.75rem 1.25rem;
+    border-radius: 0.5rem;
+    background: var(--t-light);
+    font-size: 0.875rem;
+    line-height: 1.57;
+  }
+  :global(.dark) .this-week {
+    --t-body: var(--color-darkmode-body);
+    --t-light: var(--color-darkmode-light);
+    --t-border: var(--color-darkmode-border);
+    --t-dark: var(--color-darkmode-text-dark);
+    --t-muted: var(--color-darkmode-text-light);
+  }
+  .this-week[hidden] {
+    display: none;
+  }
+  @media (min-width: 768px) {
+    .this-week {
+      flex-direction: row;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 2.5rem;
+    }
+  }
+  .this-week-label {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: var(--t-dark);
+  }
+  .this-week-body {
+    display: contents;
+  }
+  .this-week :global(.this-week-paper) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .this-week :global(.this-week-meta) {
+    flex-shrink: 0;
+    color: var(--t-muted);
+  }
+  @media (min-width: 768px) {
+    .this-week :global(.this-week-meta) {
+      margin-left: auto;
+    }
+    .this-week :global(.this-week-meta + .this-week-done) {
+      margin-left: 0;
+    }
+  }
+  .this-week-edit {
+    flex-shrink: 0;
+    align-self: flex-start;
+    padding: 0.1rem 0.6rem;
+    border: 1px solid var(--t-border);
+    border-radius: 999px;
+    background: var(--t-body);
+    color: var(--t-dark);
+    font-size: 0.8rem;
+    font-weight: 600;
+    transition: border-color 0.15s ease;
+  }
+  .this-week-edit[hidden] {
+    display: none;
+  }
+  .this-week-edit:hover {
+    border-color: var(--t-dark);
+  }
+  @media (min-width: 768px) {
+    .this-week-edit {
+      align-self: center;
+    }
+  }
+
+  /* 고치는 중: 줄 아래로 입력 칸을 펼친다 */
+  .this-week.is-editing {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .this-week.is-editing .this-week-body {
+    display: block;
+  }
+  .this-week :global(.this-week-form) {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+  @media (min-width: 768px) {
+    .this-week :global(.this-week-form) {
+      grid-template-columns: 1fr 1fr;
+    }
+    .this-week :global(.this-week-wide),
+    .this-week :global(.this-week-msg),
+    .this-week :global(.this-week-actions) {
+      grid-column: 1 / -1;
+    }
+  }
+  .this-week :global(.this-week-form label) {
+    display: grid;
+    gap: 0.3rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--t-dark);
+  }
+  .this-week :global(.this-week-form input),
+  .this-week :global(.this-week-form select) {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--t-border);
+    border-radius: 0.375rem;
+    background: var(--t-body);
+    color: var(--t-dark);
+    font-size: 0.9rem;
+    font-weight: 400;
+  }
+  .this-week :global(.this-week-form input:focus),
+  .this-week :global(.this-week-form select:focus) {
+    outline: none;
+    border-color: var(--t-dark);
+    box-shadow: none;
+  }
+  .this-week :global(.this-week-msg:empty) {
+    display: none;
+  }
+  .this-week :global(.this-week-msg.is-error) {
+    color: #c2414b;
+  }
+  .this-week :global(.this-week-actions) {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+</style>
