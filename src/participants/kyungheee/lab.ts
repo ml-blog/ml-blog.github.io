@@ -1,5 +1,5 @@
-// khroh 연구실 꾸미기 — 자세한 설명은 src/participants/README.md
-// 고치면서 보려면 pnpm dev 후 http://localhost:4321/town?lab=khroh
+// kyungheee 연구실 꾸미기 — 자세한 설명은 src/participants/README.md
+// 고치면서 보려면 pnpm dev 후 http://localhost:4321/town?lab=kyungheee
 import type { LabConfig } from "@/features/town/lab";
 
 export default {

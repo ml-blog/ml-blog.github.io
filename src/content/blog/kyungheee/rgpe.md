@@ -2,7 +2,7 @@
 title: "RGPE: 지난 과제의 GP들을 순위로 섞어 베이지안 최적화 빠르게 하기"
 description: "과거 과제마다 GP를 따로 두고, 새 과제의 관측을 얼마나 잘 순서 매기는지로 가중치를 정해 섞는 RGPE 정리"
 date: 2026-11-20T09:00:00+09:00
-author: khroh
+author: kyungheee
 categories: ["Bayesian Optimization"]
 tags: ["gaussian-process", "transfer-learning"]
 paper:

@@ -3,7 +3,7 @@
 # 논문 리뷰 템플릿
 #
 # 1. 이 파일을 src/content/blog/<내 참여자 id>/<글 주소>.md 로 복사합니다.
-#    예) src/content/blog/khroh/lora.md → 글 주소는 /blog/lora/
+#    예) src/content/blog/kyungheee/lora.md → 글 주소는 /blog/lora/
 #    글 주소(파일 이름)는 영문 소문자·숫자·하이픈(-)만 쓰고, 다른 글과 겹치면 안 됩니다.
 # 2. 아래 항목을 채우고 본문을 씁니다. # 로 시작하는 줄(주석)은 지워도 되고 남겨도 됩니다.
 # 3. main 에 push 하면 GitHub Actions 가 1~2분 뒤 사이트에 올립니다.
@@ -24,7 +24,7 @@ description: "사전학습 가중치는 얼리고 저랭크 행렬만 학습해 
 date: 2026-12-05T00:00:00+09:00
 
 # [필수] 쓴 사람의 참여자 id (src/content/authors/<id>.md 의 파일 이름).
-author: khroh
+author: kyungheee
 
 # [필수] 분야 하나. 마을 도서관에서 이 이름의 책장에 꽂힙니다.
 #        지금 있는 분야: NLP, Computer Vision, Reinforcement Learning,

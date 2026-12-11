@@ -2,7 +2,7 @@
 title: "HyperBO: 비슷한 과제로 GP 사전분포를 미리 학습하기"
 description: "여러 관련 과제의 데이터로 GP 평균·커널을 사전학습해 베이지안 최적화를 빠르게 만드는 HyperBO 정리"
 date: 2026-12-05T00:00:00+09:00
-author: khroh
+author: kyungheee
 categories: ["Bayesian Optimization"]
 tags: ["gaussian-process", "transfer-learning"]
 paper:

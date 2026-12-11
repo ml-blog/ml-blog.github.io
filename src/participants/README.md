@@ -122,4 +122,4 @@ export default {
 - `room.color`: 연구실 색
 - `t`: 초 단위 시간 (애니메이션용)
 
-예시는 `khroh/lab.ts`(창문·시계·스탠드)와 `mwkwon/lab.ts`(직접 그린 액자)를 보세요.
+예시는 `kyungheee/lab.ts`(창문·시계·스탠드)와 `mwkwon/lab.ts`(직접 그린 액자)를 보세요.

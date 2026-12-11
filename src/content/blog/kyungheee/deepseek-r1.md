@@ -2,7 +2,7 @@
 title: "DeepSeek-R1: 강화학습만으로 추론 능력 끌어올리기"
 description: "정답 여부만 보상으로 주는 강화학습(GRPO)으로 긴 사고 과정을 스스로 익히게 한 DeepSeek-R1 정리"
 date: 2026-11-27T09:00:00+09:00
-author: khroh
+author: kyungheee
 categories: ["NLP"]
 tags: ["llm", "reasoning", "reinforcement-learning"]
 paper:

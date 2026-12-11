@@ -1,6 +1,0 @@
-/* khroh 개인 테마 — 본인 Crew 페이지와 본인 글 상세에만 적용된다.
-   (빌드 시 @scope([data-participant="khroh"]) 안에 넣어지므로 전역 선택자를 쓸 수 없다)
-
-   예시:
-   h1, h2 { color: #4f46e5; }
-*/
