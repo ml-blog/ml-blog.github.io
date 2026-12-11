@@ -11,4 +11,15 @@ preview_urls = false
 GITHUB_CLIENT_ID = "Iv23ligbxJUjqwMuONyx"
 # 로그인 요청을 받아 줄 사이트 주소 (쉼표로 구분). 내 컴퓨터 테스트용 localhost 포함
 ALLOWED_ORIGINS = "https://ml-blog.github.io,http://localhost:4321"
+# 마을 실시간 방에서 메모를 남길 수 있는 GitHub 조직
+ORG = "ml-blog"
 # 비밀키 GITHUB_CLIENT_SECRET 은 여기에 적지 않는다: pnpm dlx wrangler secret put GITHUB_CLIENT_SECRET --config auth-worker/wrangler.toml
+
+# 마을 실시간 방 (town.js). SQLite 저장소를 쓰는 Durable Object 는 무료 요금제에서도 된다
+[[durable_objects.bindings]]
+name = "TOWN"
+class_name = "TownRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TownRoom"]

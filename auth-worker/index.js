@@ -3,8 +3,11 @@
 // 비밀키는 공개 사이트에 둘 수 없고 GitHub 는 브라우저에서 바로 바꾸는 것을 막아 두어서 이 작은 서버가 필요하다.
 //  - POST { code, redirect_uri }  → 새 로그인
 //  - POST { refresh_token }       → 8시간마다 끝나는 토큰을 다시 받기
+//  - GET /town (WebSocket)        → 마을 실시간 방: 같이 접속한 사람 보기, 연구실 메모 (town.js)
 // 설정: wrangler.toml 의 GITHUB_CLIENT_ID·ALLOWED_ORIGINS, 비밀키는 `wrangler secret put GITHUB_CLIENT_SECRET`
 // 배포 방법은 auth-worker/README.md
+
+export { TownRoom } from "./town.js";
 
 const KEEP = ["access_token", "expires_in", "refresh_token", "refresh_token_expires_in", "token_type", "scope", "error", "error_description"];
 
@@ -17,6 +20,11 @@ export default {
     const origin = req.headers.get("Origin") ?? "";
     // 우리 사이트에서 온 요청만 받는다
     if (!allowed.includes(origin)) return new Response("forbidden", { status: 403 });
+    // 마을 실시간 방: 마을은 하나라 늘 같은 방으로 보낸다
+    if (new URL(req.url).pathname === "/town") {
+      if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
+      return env.TOWN.get(env.TOWN.idFromName("town")).fetch(req);
+    }
     const cors = {
       "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": "POST, OPTIONS",
