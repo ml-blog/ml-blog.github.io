@@ -1,6 +1,7 @@
 ---
 import Logo from "@/components/Logo.astro";
 import ThemeSwitcher from "@/components/ThemeSwitcher.astro";
+import UserMenu from "@/components/UserMenu.astro";
 import config from "@/config/config.json";
 import menu from "@/config/menu.json";
 import { getAuthors } from "@/lib/authors";
@@ -162,7 +163,9 @@ const { pathname } = Astro.url;
           </a>
         )
       }
-      <ThemeSwitcher className="mr-5" />
+      <ThemeSwitcher className="mr-4 lg:mr-5" />
+      <!-- 내 아바타 메뉴: 로그인했으면 내 캐릭터·이름, 아니면 랜덤 캐릭터 + 손님 -->
+      <UserMenu />
       {
         navigation_button.enable && (
           <a

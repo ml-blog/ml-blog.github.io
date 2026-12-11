@@ -1,0 +1,335 @@
+---
+// 오른쪽 위 내 아바타 메뉴.
+//  - /write·/profile 에서 GitHub 로 로그인했으면: 내 캐릭터(참여자면 마을 캐릭터, 아직 등록 전이면 GitHub 사진)와 이름
+//    → 누르면 내 프로필 / 글쓰기 / 내 글 고치기 / 내가 쓴 글 보기 / 건의사항 / 로그아웃 (글쓰기는 위 메뉴에 없고 여기로만 간다)
+//  - 로그인 안 했으면: 랜덤 캐릭터 + "손님" → 누르면 로그인
+// 로그인 정보는 src/features/writer/auth.ts (글쓰기 화면과 같은 토큰). 화면은 브라우저에서 그린다.
+import { PRESET_IDS, pictureOf, presetLook, profileLook } from "@/features/town/avatar";
+import { getTownAuthors } from "@/lib/townData";
+
+// 참여자 id → 이름·프로필 사진 (빌드 때 정해진다)
+const authors = (await getTownAuthors()).map((a) => {
+  const pic = pictureOf(profileLook(a.look, a.id));
+  return { id: a.id, name: a.name, photo: pic.photo, bg: pic.bg };
+});
+// 손님 캐릭터 후보: 모든 후보 그림 + 기본 배경색
+const guests = PRESET_IDS.map((p) => {
+  const pic = pictureOf(presetLook(p));
+  return { preset: p, photo: pic.photo, bg: pic.bg };
+});
+---
+
+<div class="user-menu" data-user-menu={JSON.stringify({ authors, guests })}>
+  <button
+    type="button"
+    class="user-menu-button"
+    aria-haspopup="menu"
+    aria-expanded="false"
+    data-user-toggle
+  >
+    <span class="user-menu-pic" data-user-pic></span>
+    <span class="user-menu-name" data-user-name>손님</span>
+    <svg class="user-menu-caret" viewBox="0 0 20 20" aria-hidden="true">
+      <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"></path>
+    </svg>
+  </button>
+  <div class="user-menu-list" role="menu" data-user-list hidden></div>
+</div>
+
+<script>
+  import {
+    AUTH_EVENT,
+    USER_KEY,
+    TOKEN_KEY,
+    freshToken,
+    logout,
+    oauthReady,
+    startLogin,
+    storedToken,
+    storedUser,
+    type AuthUser,
+  } from "@/features/writer/auth";
+
+  type Data = {
+    authors: { id: string; name: string; photo: string; bg: string }[];
+    guests: { preset: string; photo: string; bg: string }[];
+  };
+
+  const GUEST_KEY = "ml-blog-guest-look";
+  const TOWN_ME_KEY = "ml-blog-town-me";
+
+  const esc = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+  // 손님 캐릭터: 마을에서 고른 내 캐릭터가 있으면 그것, 없으면 한 번 랜덤으로 골라 이 브라우저에 기억한다
+  function guestPicture(d: Data) {
+    try {
+      const town = JSON.parse(localStorage.getItem(TOWN_ME_KEY) ?? "null")?.look;
+      const g = town && d.guests.find((x) => x.preset === town.preset);
+      if (g) return { photo: g.photo, bg: typeof town.bg === "string" ? town.bg : g.bg };
+    } catch {
+      /* 무시 */
+    }
+    let pick = d.guests.find((x) => x.preset === localStorage.getItem(GUEST_KEY));
+    if (!pick) {
+      pick = d.guests[Math.floor(Math.random() * d.guests.length)];
+      if (pick) localStorage.setItem(GUEST_KEY, pick.preset);
+    }
+    return pick ? { photo: pick.photo, bg: pick.bg } : null;
+  }
+
+  // GitHub 아이디 → 참여자 (글쓰기 화면과 같은 규칙: 소문자, 영문·숫자·하이픈)
+  const authorOf = (d: Data, login: string) => {
+    const id = login.toLowerCase().replace(/[^a-z0-9-]/g, "");
+    return d.authors.find((a) => a.id === id);
+  };
+
+  // 토큰은 있는데 계정 정보가 없으면 (예전에 로그인한 경우) GitHub 에 한 번 묻는다
+  let asking: Promise<AuthUser | null> | null = null;
+  function fetchUser(): Promise<AuthUser | null> {
+    if (!storedToken()) return Promise.resolve(null);
+    asking ??= freshToken()
+      .then((token) =>
+        fetch("https://api.github.com/user", {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+        }),
+      )
+      .then(async (r) => {
+        if (!r.ok) return null;
+        const u = await r.json();
+        const user = { login: u.login as string, avatar: u.avatar_url as string };
+        (localStorage.getItem(TOKEN_KEY) ? localStorage : sessionStorage).setItem(USER_KEY, JSON.stringify(user));
+        return user;
+      })
+      .catch(() => null)
+      .finally(() => (asking = null));
+    return asking;
+  }
+
+  function paint(root: HTMLElement) {
+    const d = JSON.parse(root.dataset.userMenu!) as Data;
+    const pic = root.querySelector<HTMLElement>("[data-user-pic]")!;
+    const name = root.querySelector<HTMLElement>("[data-user-name]")!;
+    const list = root.querySelector<HTMLElement>("[data-user-list]")!;
+    const user = storedToken() ? storedUser() : null;
+
+    const setPic = (photo: string, bg: string, pixel: boolean) => {
+      pic.style.background = bg;
+      pic.innerHTML = `<img src="${esc(photo)}" alt="" width="128" height="128" class="${pixel ? "" : "is-photo"}" />`;
+    };
+    const item = (href: string, label: string) => `<a role="menuitem" href="${href}" class="user-menu-item">${label}</a>`;
+
+    if (!user) {
+      const g = guestPicture(d);
+      if (g) setPic(g.photo, g.bg, true);
+      name.textContent = "손님";
+      root.dataset.state = "guest";
+      list.innerHTML = `
+        <p class="user-menu-who"><b>손님</b><span>로그인하면 글을 쓰고 프로필을 등록할 수 있어요</span></p>
+        ${
+          oauthReady()
+            ? `<button type="button" role="menuitem" class="user-menu-item" data-user-login>GitHub 로 로그인</button>`
+            : item("/profile", "GitHub 로 로그인")
+        }
+        ${item("/board", "건의사항 보기")}
+        ${item("/town", "마을 구경하기")}`;
+      // 예전 로그인 토큰만 남아 있으면 계정을 알아 와서 다시 그린다
+      if (storedToken()) void fetchUser().then((u) => u && paint(root));
+      return;
+    }
+
+    const a = authorOf(d, user.login);
+    root.dataset.state = a ? "member" : "pending";
+    if (a) setPic(a.photo, a.bg, true);
+    else setPic(user.avatar, "transparent", false);
+    name.textContent = a?.name ?? user.login;
+    list.innerHTML = `
+      <p class="user-menu-who"><b>${esc(a?.name ?? user.login)}</b><span>@${esc(user.login)}${a ? "" : " · 프로필 등록 전"}</span></p>
+      ${item("/profile", a ? "내 프로필" : "프로필 등록")}
+      <span class="user-menu-sep" role="separator"></span>
+      ${item("/write", "글쓰기")}
+      ${item("/edit", "내 글 고치기")}
+      ${a ? item(`/blog/author/${esc(a.id)}`, "내가 쓴 글 보기") : ""}
+      <span class="user-menu-sep" role="separator"></span>
+      ${item("/board", "건의사항")}
+      <span class="user-menu-sep" role="separator"></span>
+      <button type="button" role="menuitem" class="user-menu-item" data-user-logout>로그아웃</button>`;
+  }
+
+  const roots = () => document.querySelectorAll<HTMLElement>("[data-user-menu]");
+  const close = (root: HTMLElement) => {
+    root.querySelector("[data-user-list]")!.setAttribute("hidden", "");
+    root.querySelector("[data-user-toggle]")!.setAttribute("aria-expanded", "false");
+  };
+
+  // 페이지를 옮길 때마다 (ClientRouter) 다시 그린다
+  document.addEventListener("astro:page-load", () => roots().forEach(paint));
+  window.addEventListener(AUTH_EVENT, () => roots().forEach(paint));
+  // 다른 탭에서 로그인·로그아웃해도 맞춘다
+  window.addEventListener("storage", (e) => {
+    if (e.key === TOKEN_KEY || e.key === USER_KEY || e.key === null) roots().forEach(paint);
+  });
+
+  // 열기·닫기: 버튼, 바깥 누르기, Esc
+  document.addEventListener("click", (e) => {
+    const t = e.target as HTMLElement;
+    const toggle = t.closest<HTMLElement>("[data-user-toggle]");
+    roots().forEach((root) => {
+      if (toggle && root.contains(toggle)) {
+        const list = root.querySelector<HTMLElement>("[data-user-list]")!;
+        const open = list.hasAttribute("hidden");
+        list.toggleAttribute("hidden", !open);
+        toggle.setAttribute("aria-expanded", String(open));
+      } else if (t.closest("[data-user-login]") && root.contains(t)) {
+        close(root);
+        startLogin();
+      } else if (t.closest("[data-user-logout]") && root.contains(t)) {
+        logout();
+        close(root);
+      } else if (!root.contains(t) || t.closest(".user-menu-item")) {
+        close(root);
+      }
+    });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") roots().forEach(close);
+  });
+</script>
+
+<style>
+  /* 색은 theme.json 값 (다크 모드는 아래에서 바꾼다) */
+  .user-menu {
+    --u-body: var(--color-body);
+    --u-light: var(--color-light);
+    --u-border: var(--color-border);
+    --u-dark: var(--color-text-dark);
+    --u-muted: var(--color-text-light);
+    position: relative;
+  }
+  :global(.dark) .user-menu {
+    --u-body: var(--color-darkmode-body);
+    --u-light: var(--color-darkmode-light);
+    --u-border: var(--color-darkmode-border);
+    --u-dark: var(--color-darkmode-text-dark);
+    --u-muted: var(--color-darkmode-text-light);
+  }
+  .user-menu-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.2rem 0.4rem 0.2rem 0.2rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    color: var(--u-dark);
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1;
+    transition: border-color 0.15s ease;
+  }
+  .user-menu-button:hover,
+  .user-menu-button[aria-expanded="true"] {
+    border-color: var(--u-border);
+  }
+  .user-menu-button:focus-visible {
+    outline: 2px solid var(--u-dark);
+    outline-offset: 2px;
+  }
+  /* 프로필 사진은 128칸 픽셀: 2rem(약 30px)으로 작게 보이니 부드럽게 줄인다 */
+  .user-menu-pic {
+    display: inline-block;
+    flex: none;
+    width: 1.8rem;
+    height: 1.8rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--u-light);
+  }
+  .user-menu-pic :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .user-menu-name {
+    max-width: 8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .user-menu-caret {
+    width: 0.9rem;
+    height: 0.9rem;
+    fill: currentColor;
+    opacity: 0.6;
+  }
+  /* 휴대폰·태블릿: 오른쪽 메뉴 버튼(≡)과 띄운다 */
+  @media (max-width: 1023.98px) {
+    .user-menu {
+      margin-right: 1rem;
+    }
+  }
+  /* 휴대폰: 이름은 숨기고 사진만 */
+  @media (max-width: 767.98px) {
+    .user-menu-name,
+    .user-menu-caret {
+      display: none;
+    }
+    .user-menu-button {
+      padding: 0.15rem;
+    }
+  }
+  .user-menu-list {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    right: 0;
+    z-index: 50;
+    display: grid;
+    min-width: 13rem;
+    padding: 0.5rem;
+    border: 1px solid var(--u-border);
+    border-radius: 0.5rem;
+    background: var(--u-body);
+    box-shadow: 0 16px 32px -16px rgba(0, 0, 0, 0.25);
+  }
+  .user-menu-list[hidden] {
+    display: none;
+  }
+  .user-menu-list :global(.user-menu-who) {
+    display: grid;
+    gap: 0.2rem;
+    margin-bottom: 0.35rem;
+    padding: 0.4rem 0.6rem 0.6rem;
+    border-bottom: 1px solid var(--u-border);
+    color: var(--u-muted);
+    font-size: 0.82rem;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+  .user-menu-list :global(.user-menu-who b) {
+    color: var(--u-dark);
+    font-size: 0.95rem;
+  }
+  .user-menu-list :global(.user-menu-item) {
+    display: block;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border-radius: 0.375rem;
+    color: var(--u-dark);
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-align: left;
+    transition: background-color 0.15s ease;
+  }
+  .user-menu-list :global(.user-menu-item:hover),
+  .user-menu-list :global(.user-menu-item:focus-visible) {
+    background: var(--u-light);
+    outline: none;
+  }
+  .user-menu-list :global(.user-menu-sep) {
+    height: 1px;
+    margin: 0.35rem 0.6rem;
+    background: var(--u-border);
+  }
+  .user-menu-list :global([data-user-logout]) {
+    color: var(--u-muted);
+  }
+</style>

@@ -72,7 +72,7 @@ for (const id of authorIds) {
     continue;
   }
   if (!fm.title) err(file, "title(이름)이 없어요 → title: 이름");
-  if (!fm.description) err(file, "description(한 줄 소개)이 없어요 → description: 한 줄 소개");
+  // description(한 줄 소개)은 선택: 없으면 Crew·마을에서 그 줄만 안 보인다
   for (const [i, so] of (Array.isArray(fm.social) ? fm.social : []).entries()) {
     if (!so?.link) err(file, `social ${i + 1}번째에 link 가 없어요 → - link: https://... (아이콘은 주소로 자동)`);
     else if (!/^(https?:\/\/|mailto:|\/)|^[^/:\s]+@[^/\s]+\.[a-z]+$/i.test(so.link)) warn(file, `social link "${so.link}" → https:// 로 시작하는 주소나 이메일로`);

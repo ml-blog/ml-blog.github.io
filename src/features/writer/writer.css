@@ -1,0 +1,485 @@
+/* /write·/profile 글쓰기 화면 공통 스타일 (Papers 화면과 같은 흑백 테마, 다크 모드 지원) */
+.writer {
+  --w-body: var(--color-body);
+  --w-light: var(--color-light);
+  --w-border: var(--color-border);
+  --w-text: var(--color-text);
+  --w-dark: var(--color-text-dark);
+  --w-muted: var(--color-text-light);
+  color: var(--w-text);
+}
+.dark .writer {
+  --w-body: var(--color-darkmode-body);
+  --w-light: var(--color-darkmode-light);
+  --w-border: var(--color-darkmode-border);
+  --w-text: var(--color-darkmode-text);
+  --w-dark: var(--color-darkmode-text-dark);
+  --w-muted: var(--color-darkmode-text-light);
+}
+.writer-card {
+  display: grid;
+  gap: 1.25rem;
+}
+/* 로그인 화면은 입력 칸 하나라 좁게, 가운데 (휴대폰에서는 화면 폭 그대로) */
+.writer-login {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+.writer-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--w-dark);
+}
+.writer-text {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  word-break: keep-all;
+}
+.writer-link {
+  color: var(--w-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.writer-link:hover {
+  color: var(--w-dark);
+}
+/* 탭: 아래 밑줄 */
+.writer-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--w-border);
+}
+.writer-tabs button {
+  margin-bottom: -1px;
+  padding: 0.6rem 0.1rem;
+  border-bottom: 2px solid transparent;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--w-muted);
+  white-space: nowrap;
+}
+.writer-tabs button:hover {
+  color: var(--w-dark);
+}
+.writer-tabs button[aria-selected="true"] {
+  border-color: var(--w-dark);
+  color: var(--w-dark);
+  font-weight: 800;
+}
+.writer-form {
+  display: grid;
+  gap: 1rem;
+}
+.writer-form label,
+.writer-box legend {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--w-dark);
+}
+.writer input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+.writer select,
+.writer textarea {
+  width: 100%;
+  padding: 0.6rem 0.8rem !important;
+  border: 1px solid var(--w-border) !important;
+  border-radius: 0.375rem !important;
+  background: var(--w-body) !important;
+  color: var(--w-dark) !important;
+  font-size: 0.92rem !important;
+  font-weight: 400;
+}
+.writer input::placeholder,
+.writer textarea::placeholder {
+  color: var(--w-muted);
+  opacity: 0.7;
+}
+.writer input:focus,
+.writer select:focus,
+.writer textarea:focus {
+  outline: none;
+  border-color: var(--w-dark) !important;
+  box-shadow: none !important;
+}
+.writer textarea {
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.86rem !important;
+  line-height: 1.6;
+}
+.writer-row {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+.writer-inline {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+.writer-box {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 0.5rem;
+  background: var(--w-light);
+}
+.writer-box legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.1rem;
+  font-size: 0.9rem;
+}
+.writer-check {
+  display: flex !important;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500 !important;
+  color: var(--w-text) !important;
+  cursor: pointer;
+}
+/* 체크박스: 기본 파란 상자 대신 사이트 흑백 테마 */
+.writer-check input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  /* 테두리 색(--w-border)만으로는 흐려서 회색 글자색을 조금 섞는다 (다크 모드도 같이 맞는다) */
+  border: 1px solid color-mix(in srgb, var(--w-border), var(--w-muted) 45%);
+  border-radius: 0.25rem;
+  background: var(--w-body) center / 0.7rem no-repeat;
+  color: var(--w-dark);
+  appearance: none;
+  cursor: pointer;
+}
+.writer-check input:checked {
+  border-color: var(--w-dark);
+  background-color: var(--w-dark);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.dark .writer-check input:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.writer-check input:focus-visible {
+  outline: 2px solid var(--w-dark);
+  outline-offset: 2px;
+}
+.writer-file input {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--w-text);
+}
+.writer-uploads {
+  display: grid;
+  gap: 0.4rem;
+}
+.writer-uploads:empty {
+  display: none;
+}
+.writer-uploads li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+}
+.writer-uploads img {
+  width: 3.2rem;
+  height: 2.2rem;
+  object-fit: contain;
+  border: 1px solid var(--w-border);
+  border-radius: 0.25rem;
+  background: var(--w-body);
+}
+.writer-help,
+.writer-help-box {
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--w-muted);
+}
+.writer-help a,
+.writer-help-box a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.writer-help-box {
+  padding-top: 1rem;
+  border-top: 1px solid var(--w-border);
+}
+.writer-help-box summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--w-dark);
+}
+.writer-help-box ol {
+  margin: 0.6rem 0;
+  padding-left: 1.2rem;
+  list-style: decimal;
+}
+.writer-note,
+.writer-error,
+.writer-ok {
+  padding: 0.65rem 0.85rem;
+  border-left: 3px solid var(--w-border);
+  background: var(--w-light);
+  font-size: 0.86rem;
+}
+.writer-error {
+  border-color: #c2414b;
+  color: #c2414b;
+  line-height: 1.6;
+  white-space: pre-line; /* 토큰 확인 안내처럼 여러 줄인 오류 */
+}
+.writer-ok {
+  border-color: var(--w-dark);
+  color: var(--w-dark);
+  font-weight: 600;
+}
+.writer-ok a {
+  text-decoration: underline;
+}
+.writer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.writer-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr));
+  gap: 0.5rem;
+}
+.writer-look {
+  position: relative;
+  display: grid !important;
+  justify-items: center;
+  gap: 0.3rem !important;
+  padding: 0.4rem 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-size: 0.72rem !important;
+  font-weight: 500 !important;
+  color: var(--w-text) !important;
+  text-align: center;
+  line-height: 1.2;
+}
+.writer-look:hover {
+  background: var(--w-body);
+}
+.writer-look input,
+.writer-swatch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+/* 프로필 사진은 128칸 픽셀: 64px 이면 칸이 고르게 또렷하다 */
+.writer-look-pic {
+  display: block;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.writer-look-pic img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.writer-look:has(input:checked) {
+  border-color: var(--w-dark);
+  background: var(--w-body);
+  font-weight: 800 !important;
+  color: var(--w-dark) !important;
+}
+.writer-look:has(input:focus-visible),
+.writer-swatch:has(input:focus-visible) span {
+  outline: 2px solid var(--w-dark);
+  outline-offset: 2px;
+}
+.writer-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.writer-swatch {
+  position: relative;
+  cursor: pointer;
+}
+.writer-swatch span {
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--w-border);
+  border-radius: 999px;
+}
+.writer-swatch:has(input:checked) span {
+  box-shadow: 0 0 0 2px var(--w-body), 0 0 0 3px var(--w-dark);
+}
+
+/* 내 글 고치기: 내가 쓴 글 보기와 같은 카드(BlogCard)·배치(.row 3칸). 카드 어디를 눌러도 편집기가 열린다 */
+.writer [data-w-list][hidden] {
+  display: none;
+}
+.writer-post {
+  cursor: pointer;
+}
+.writer-post a {
+  cursor: pointer;
+}
+.writer-post-thumb {
+  display: flex;
+  aspect-ratio: 2 / 1;
+  width: 100%;
+  margin-bottom: 1.5rem;
+  border-radius: 0.375rem;
+  background: var(--w-light);
+}
+.writer-edit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.writer-edit-head b {
+  overflow: hidden;
+  color: var(--w-dark);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 프로필: 왼쪽 내 캐릭터·이름(누르면 캐릭터 고르기), 오른쪽 고칠 칸 한 줄씩 (좁은 화면에서는 위아래) */
+.writer-profile {
+  display: grid;
+  gap: 2.5rem;
+  align-items: start;
+}
+@media (min-width: 768px) {
+  .writer-profile {
+    grid-template-columns: 18rem minmax(0, 1fr);
+  }
+  .writer-profile-side {
+    position: sticky;
+    top: 6rem;
+  }
+}
+.writer-profile-side,
+.writer-profile-main {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+}
+.writer-profile-card {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  text-align: center;
+}
+.writer-profile-pic {
+  position: relative;
+  display: block;
+  width: 7.5rem;
+  height: 7.5rem;
+  margin-bottom: 0.6rem;
+  overflow: hidden;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.writer-profile-pic img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.writer-profile-name {
+  color: var(--w-dark);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.writer-profile-id,
+.writer-profile-hint {
+  color: var(--w-muted);
+  font-size: 0.8rem;
+}
+.writer-profile-hint {
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+}
+.writer-profile-desc {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.writer-profile-desc:empty {
+  display: none;
+}
+.writer-profile-music {
+  display: grid;
+  gap: 0.5rem;
+}
+.writer-profile-music:empty {
+  display: none;
+}
+.writer-profile-music-head {
+  color: var(--w-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.writer-profile-music iframe {
+  width: 100%;
+  border: 0;
+  border-radius: 0.5rem;
+}
+/* 왼쪽 칸이 좁으니 캐릭터 후보는 한 줄에 4개 */
+.writer-profile-side .writer-looks {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.writer-profile-side .writer-look-pic {
+  width: 48px;
+  height: 48px;
+}
+/* 내 캐릭터를 누르면 바꾸기: 올리면 아래에 "바꾸기" 띠 */
+.writer-profile-edit {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.3rem 0 0.45rem;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+.writer-profile-pic:hover .writer-profile-edit,
+.writer-profile-pic:focus-visible .writer-profile-edit,
+.writer-profile-pic[aria-expanded="true"] .writer-profile-edit {
+  opacity: 1;
+}
+.writer-profile-pic:focus-visible {
+  outline: 2px solid var(--w-dark);
+  outline-offset: 3px;
+}
+.writer-box[hidden] {
+  display: none;
+}
+/* 휴대폰: 캐릭터 왼쪽 + 이름 오른쪽 */
+@media (max-width: 767.98px) {
+  .writer-profile {
+    gap: 1.5rem;
+  }
+  .writer-profile-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    column-gap: 1rem;
+    text-align: left;
+  }
+  .writer-profile-pic {
+    grid-row: span 4;
+    align-self: center;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin: 0;
+  }
+}

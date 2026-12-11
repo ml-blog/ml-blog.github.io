@@ -21,10 +21,6 @@
     {
       "name": "Town",
       "url": "/town"
-    },
-    {
-      "name": "Write",
-      "url": "/write"
     }
   ],
   "footer": [

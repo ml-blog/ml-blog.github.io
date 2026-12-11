@@ -1,0 +1,33 @@
+---
+// 🙋 내 프로필: GitHub 로 로그인해 참여자 등록·소개·마을 캐릭터를 저장 (src/features/writer)
+// 글쓰기는 /write. 오른쪽 위 내 아바타 메뉴에서 오간다
+import Base from "@/layouts/Base.astro";
+import PageHeader from "@/partials/PageHeader.astro";
+import { getWriterData } from "@/features/writer/data";
+import "@/features/writer/writer.css";
+
+const data = await getWriterData();
+if (!data) return Astro.redirect("/404");
+---
+
+<Base title="Profile" description="참여자로 등록하고 내 소개와 마을 캐릭터를 웹에서 바로 저장해요">
+  <PageHeader title="Profile" raw description="Crew 페이지와 마을 연구실에 보이는 내 소개를 등록하고 고쳐요" />
+  <section class="section pt-10">
+    <div class="container">
+      <div class="writer" data-writer={JSON.stringify(data)} data-writer-mode="profile">
+        <noscript>프로필 화면은 JavaScript 가 필요해요.</noscript>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { mountWriter, type WriterData } from "@/features/writer/writer";
+  // ClientRouter 로 오가면 이 스크립트는 한 번만 실행되니, 페이지에 들어올 때마다 새로 붙인다
+  document.addEventListener("astro:page-load", () => {
+    const root = document.querySelector<HTMLElement>("[data-writer]:not([data-mounted])");
+    if (!root || root.dataset.writerMode !== "profile") return;
+    root.dataset.mounted = "";
+    mountWriter(root, JSON.parse(root.dataset.writer!) as WriterData, "profile");
+  });
+</script>

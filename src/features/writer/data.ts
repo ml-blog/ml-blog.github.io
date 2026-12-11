@@ -1,7 +1,7 @@
-// 빌드 때 모아 /write 글쓰기 화면에 넘기는 정보: 저장소, 참여자, 글 목록, 분야, 이번 주 논문
+// 빌드 때 모아 /write 글쓰기 화면에 넘기는 정보: 저장소, 참여자, 글 목록, 분야
 import { getCollection } from "astro:content";
 import features from "@/config/features.json";
-import { getThisWeek, getTownAuthors } from "@/lib/townData";
+import { getTownAuthors } from "@/lib/townData";
 import type { WriterData } from "./writer";
 
 // features.json 의 writing.enable 이 false 면 undefined (글쓰기 화면을 닫는다)
@@ -30,6 +30,5 @@ export async function getWriterData(): Promise<WriterData | undefined> {
     authors,
     posts: posts.map((p) => ({ id: p.id, title: p.data.title, author: p.data.author, path: p.filePath ?? `src/content/blog/${p.data.author}/${p.id}.md` })),
     categories,
-    thisWeek: await getThisWeek(),
   };
 }
