@@ -93,7 +93,7 @@ export function buildWorld(data: TownData): World {
   // 참여자 연구실은 한 줄에 LABS_PER_ROW 개씩, 넘치면 아래에 새 줄을 만든다 (마을이 아래로 길어진다)
   const LAB_W = 6;
   const LAB_GAP = 3;
-  const LABS_PER_ROW = 4;
+  const LABS_PER_ROW = 3;
   const ROW_PITCH = 9; // 연구실 줄 사이 간격(타일): 건물 5 + 문 앞 길 + 가로길 + 여백
   const rowCount = Math.max(1, Math.ceil(nA / LABS_PER_ROW));
   const rowWidth = (n: number) => n * LAB_W + Math.max(0, n - 1) * LAB_GAP;
