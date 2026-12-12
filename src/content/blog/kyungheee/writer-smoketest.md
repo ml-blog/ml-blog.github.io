@@ -7,6 +7,7 @@ tags: ["llm"]
 paper:
   title: "Writer Smoketest Paper"
   year: 2026
+description: "시험용 한 줄 요약"
 draft: false
 ---
 
