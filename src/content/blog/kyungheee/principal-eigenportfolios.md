@@ -1,5 +1,5 @@
 ---
-title: "첫번째 주성분으로 시장을 표현할 수 있을까?"
+title: "Eigenportfolios: 첫번째 주성분으로 시장을 표현할 수 있을까?"
 date: 2026-12-12T18:16:36+09:00
 author: kyungheee
 categories: ["Finance"]
@@ -10,7 +10,7 @@ paper:
   authors: "Avellaneda et al."
   year: 2022
   venue: "SIAM Journal on Financial Mathematics 2022"
-draft: false
+draft: true
 ---
 
 주성분 분석은 점들을 직선 위에 수직으로 내려 놓았을 때 가장 넓게 퍼지는 방향을 찾는다. 
