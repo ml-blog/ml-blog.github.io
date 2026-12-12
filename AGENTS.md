@@ -11,8 +11,9 @@
 | 무엇 | 위치 |
 | --- | --- |
 | 논문 리뷰 글 | `src/content/blog/<참여자 id>/<글 주소>.md` (파일 이름 = 글 주소 `/blog/<글 주소>/`) |
-| 웹 글쓰기 (/write) · 내 글 수정 (/edit) · 내 프로필 (/profile) · 건의사항 보드 (/board, `src/features/board/`, 메모는 `data/suggestions.json`) · 홈의 이번 주 논문 바로 고치기 (`src/layouts/components/ThisWeek.astro`) | `src/features/writer/` (GitHub 토큰으로 로그인해 글·이미지·이번 주 논문, 프로필을 커밋 하나로 저장) + `src/pages/write.astro`, `src/pages/profile.astro`. 오른쪽 위 내 아바타 메뉴는 `src/layouts/components/UserMenu.astro` (로그인 정보 `src/features/writer/auth.ts`). GitHub 로그인과 마을 같이 접속·연구실 메모(`auth-worker/town.js`)는 GitHub App + Cloudflare Worker `auth-worker/` (배포 방법 `auth-worker/README.md`, 설정 `features.json` 의 `writing.client_id`·`auth_url`) |
-| 논문 정보 자동 채우기 | `pnpm paper:fill` (`scripts/paperFill.js`): `paper.url` 의 arXiv·DOI 로 title·authors·year·venue 채움 |
+| 웹 글쓰기 (/write) · 글 수정 (/edit) · 내 프로필 (/profile) · 건의사항 보드 (/board, `src/features/board/`, 메모는 `data/suggestions.json`) · 홈의 이번 주 논문 바로 고치기 (`src/layouts/components/ThisWeek.astro`) | `src/features/writer/` (GitHub 토큰으로 로그인해 글·이미지·이번 주 논문, 프로필을 커밋 하나로 저장) + `src/pages/write.astro`, `src/pages/profile.astro`. 오른쪽 위 내 아바타 메뉴는 `src/layouts/components/UserMenu.astro` (로그인 정보 `src/features/writer/auth.ts`). 글 댓글은 `src/features/comments/` (손님은 giscus, 로그인한 사람은 `members.ts` 가 같은 Discussions 에 바로 씀). GitHub 로그인과 마을 같이 접속·연구실 메모(`auth-worker/town.js`)는 GitHub App + Cloudflare Worker `auth-worker/` (배포 방법 `auth-worker/README.md`, 설정 `features.json` 의 `writing.client_id`·`auth_url`) |
+| 논문 정보 자동 채우기 | `pnpm paper:fill` (`scripts/paperFill.js`): `paper.url` 의 arXiv·DOI 로 title·authors·year·venue 채움. 웹 글쓰기의 "정보 채우기"는 `src/features/writer/paper.ts` (ACL Anthology·제목 검색도) |
+| 웹 글쓰기 도우미 | `src/features/writer/`: 올리기 전 검사 `lint.ts` (`scripts/checkContent.js` 의 글 규칙과 맞춘다. 규칙을 바꾸면 둘 다), 배포 알림 `deploy.ts`, 그림 줄이기 `images.ts`, 서식 단추 `mdtools.ts`. 임시 저장·태그 자동 완성은 `writer.ts`. 아바타 메뉴의 새 댓글 수는 `src/features/comments/members.ts` |
 | 글 템플릿 | 각 글 폴더의 `_template.md` (원본: `src/participants/_template/post.md`). `_` 로 시작하는 파일은 사이트에 안 올라간다 |
 | 참여자 소개 | `src/content/authors/<id>.md` |
 | 아바타·연구실·인사말 | `src/participants/<id>/profile.json` |
@@ -97,7 +98,7 @@
   이 그림이 있으면 `profile.json` 의 `avatar` 보다 먼저 쓰인다. 만든 걷는 그림을 열어 배경이 남지 않았는지 확인하고, 남았으면 사용자에게 알린다.
   그림이 앞모습이 아니거나 사람·동물 상반신이 아니면 사용자에게 묻는다.
 - 새 참여자: `src/content/authors/<id>.md`, `src/participants/<id>/` (`_template` 복사), `src/content/blog/<id>/_template.md` (`author:` 를 id 로) 세 가지가 다 있는지 확인한다.
-  - 마을(Town) 연구실은 `authors/<id>.md` 만 있으면 자동으로 생긴다. 위치는 광장 아래 연구실 줄로, `profile.json` 의 `joined` 순서대로 한 줄에 4개씩 놓이고 새 참여자는 맨 끝(줄이 차면 아래 새 줄)에 온다. 그래서 새 참여자의 `profile.json` 에 `joined` 를 꼭 넣는다 (위 항목).
+  - 마을(Town) 연구실은 `authors/<id>.md` 만 있으면 자동으로 생긴다. 위치는 광장 아래 연구실 줄로, `profile.json` 의 `joined` 순서대로 한 줄에 3개씩 놓이고 새 참여자는 맨 끝(줄이 차면 아래 새 줄)에 온다. 그래서 새 참여자의 `profile.json` 에 `joined` 를 꼭 넣는다 (위 항목).
   - 연구실 위치를 손으로 정하는 설정은 없다. `src/features/town/world.ts` 를 고쳐서 옮기지 않는다.
 
 ## 하지 말 것

@@ -13,6 +13,18 @@ Cloudflare Workers 무료 요금제 (하루 10만 요청) 로 충분하다.
 - 연구실 화이트보드 메모는 이 방에 저장된다 (연구실마다 최근 30개, 60자). 멤버만 남길 수 있고, 쓴 사람과 그 연구실 주인만 지울 수 있다.
 - 사이트는 `features.json` 의 `writing.auth_url` 에 `/town` 을 붙여 접속한다. 서버에 못 붙으면 예전처럼 같은 브라우저 탭끼리만 보이고 메모는 그 브라우저에만 저장된다.
 
+## 댓글 (글 아래 댓글 창)
+
+로그인한 사람은 giscus 를 따로 로그인하지 않고, 사이트 로그인 토큰으로 GitHub Discussions 에 바로 댓글을 쓴다 (`src/features/comments/members.ts`).
+giscus 와 같은 Discussion(제목 = 글 주소, 본문의 `<!-- sha1: … -->`)을 써서 손님이 giscus 로 쓴 댓글과 한곳에 모인다.
+이렇게 하려면 GitHub App **ml-blog-app** 에 Discussions 권한이 있어야 한다 (한 번):
+
+1. GitHub → ml-blog 조직 Settings → Developer settings → GitHub Apps → ml-blog-app → **Permissions & events**
+2. Repository permissions 의 **Discussions** 를 **Read and write** 로 바꾸고 저장
+3. 조직 Settings → GitHub Apps → ml-blog-app 의 **Review request** 에서 새 권한을 승인
+
+권한이 없으면 로그인해 있어도 예전처럼 giscus 창이 뜬다. Worker 는 다시 배포하지 않아도 된다.
+
 ## 처음 배포 (한 번)
 
 저장소 맨 위 폴더에서:
