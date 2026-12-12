@@ -1,5 +1,13 @@
 ---
+import { pictureOf, profileLook } from "@/features/town/avatar";
+import { getTownAuthors } from "@/lib/townData";
+
 const { settings = {} } = Astro.props;
+// 크루: 댓글에 GitHub 이름·사진 대신 프로필 이름과 사이트 캐릭터를 보여 준다 (./members.ts)
+const crew = (await getTownAuthors()).map((a) => {
+  const pic = pictureOf(profileLook(a.look, a.id));
+  return { id: a.id, name: a.name, photo: pic.photo, bg: pic.bg };
+});
 const ready = settings.repo && settings.repo_id && settings.category_id;
 ---
 
@@ -10,6 +18,9 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
   <h2 class="h4 mb-6">댓글</h2>
   {
     ready ? (
+      <>
+      {/* 로그인한 사람: 사이트 로그인으로 바로 쓰는 댓글 창 (./members.ts). 손님은 아래 giscus 창 */}
+      <div class="cm-host" data-crew={JSON.stringify(crew)} hidden />
       <div
         class="giscus-host"
         data-repo={settings.repo}
@@ -25,6 +36,7 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
           <span class="giscus-placeholder-btn" />
         </div>
       </div>
+      </>
     ) : (
       <div class="rounded-lg border border-dashed border-border p-6 text-sm dark:border-darkmode-border">
         <p class="mb-1 font-semibold text-text-dark dark:text-darkmode-text-dark">
@@ -44,6 +56,8 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
   // giscus 댓글 창. 반응(이모지)은 쓰지 않는다 (reactionsEnabled: 0). 모양은 ./theme.ts
   // (client.js 와 같은 방식으로 창을 띄운다)
   import { giscusTheme } from "./theme";
+  import { AUTH_EVENT, storedToken } from "@/features/writer/auth";
+  import { canUseMemberComments, mountMemberComments } from "./members";
   const GISCUS = "https://giscus.app";
   const theme = () => giscusTheme(document.documentElement.classList.contains("dark"));
 
@@ -108,25 +122,67 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
     frame = f;
   };
 
+  // 로그인했고 앱에 Discussions 권한이 있으면 사이트 댓글 창, 아니면 giscus 창
+  const open = async (host: HTMLElement) => {
+    const mine = document.querySelector<HTMLElement>(".cm-host");
+    if (mine && storedToken() && (await canUseMemberComments())) {
+      host.hidden = true;
+      mine.hidden = false;
+      mountMemberComments(mine, () => {
+        // 권한이 없다고 나오면 giscus 로 돌아간다
+        mine.hidden = true;
+        mine.innerHTML = "";
+        host.hidden = false;
+        create(host);
+      });
+      return;
+    }
+    create(host);
+  };
+
   // 화면 가까이 오기 한참 전(아래로 1500px)부터 미리 불러온다.
   // 예전엔 브라우저 lazy 로딩에 맡겨서, 휴대폰은 댓글 칸에 거의 닿아야 불러오기 시작해 오래 빈칸이었다
   let io: IntersectionObserver | null = null;
   const mount = () => {
     io?.disconnect();
     const host = document.querySelector<HTMLElement>(".giscus-host");
-    if (!host || host.dataset.mounted) return;
-    if (!("IntersectionObserver" in window)) return create(host);
+    if (!host || host.dataset.opened) return;
+    const go = () => {
+      host.dataset.opened = "1";
+      void open(host);
+    };
+    if (!("IntersectionObserver" in window)) return go();
     io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           io?.disconnect();
-          create(host);
+          go();
         }
       },
       { rootMargin: "1500px 0px" },
     );
     io.observe(host);
   };
+
+  // 로그인·로그아웃하면 댓글 창을 처음부터 다시 고른다
+  window.addEventListener(AUTH_EVENT, () => {
+    const host = document.querySelector<HTMLElement>(".giscus-host");
+    const mine = document.querySelector<HTMLElement>(".cm-host");
+    if (!host) return;
+    frame?.remove();
+    frame = null;
+    host.classList.remove("is-loaded");
+    host.hidden = false;
+    delete host.dataset.mounted;
+    delete host.dataset.opened;
+    if (mine) {
+      // 붙어 있던 이벤트까지 떼려고 새 칸으로 바꾼다
+      const fresh = mine.cloneNode(false) as HTMLElement;
+      fresh.hidden = true;
+      mine.replaceWith(fresh);
+    }
+    mount();
+  });
 
   // 높이 맞추기, 로그아웃·세션 오류 처리
   window.addEventListener("message", (e) => {
@@ -153,6 +209,181 @@ const ready = settings.repo && settings.repo_id && settings.category_id;
 </script>
 
 <style is:global>
+  /* 사이트 댓글 창 (로그인한 사람) */
+  .cm {
+    display: grid;
+    gap: 1.5rem;
+  }
+  .cm-form {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .cm-me {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    color: var(--color-text-light);
+  }
+  .cm-me img,
+  .cm-head img,
+  .cm-noimg {
+    flex: none;
+    border-radius: 9999px;
+  }
+  .cm-me b {
+    color: var(--color-text-dark);
+  }
+  .cm-form textarea {
+    width: 100%;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 0.375rem;
+    background: var(--color-body);
+    color: var(--color-text-dark);
+    font-size: 0.95rem;
+    line-height: 1.6;
+    resize: vertical;
+  }
+  .cm-form textarea:focus {
+    outline: none;
+    border-color: var(--color-text-dark);
+    box-shadow: none;
+  }
+  .cm-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+  }
+  .cm-msg {
+    margin-right: auto;
+    font-size: 0.82rem;
+    color: #c2414b;
+  }
+  .cm-list,
+  .cm-replies {
+    display: grid;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cm-replies {
+    margin-top: 1rem;
+    padding-left: 1rem;
+    border-left: 2px solid var(--color-border);
+  }
+  .cm-replies:empty {
+    display: none;
+  }
+  .cm-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+  }
+  .cm-head b {
+    color: var(--color-text-dark);
+  }
+  .cm-head time {
+    color: var(--color-text-light);
+    font-size: 0.78rem;
+  }
+  .cm-noimg {
+    width: 28px;
+    height: 28px;
+    background: var(--color-light);
+  }
+  .cm-body {
+    margin: 0.35rem 0 0 2.25rem;
+    font-size: 0.95rem;
+  }
+  .cm-body > :first-child {
+    margin-top: 0;
+  }
+  .cm-body > :last-child {
+    margin-bottom: 0;
+  }
+  .cm-tools {
+    display: flex;
+    gap: 0.75rem;
+    margin: 0.3rem 0 0 2.25rem;
+  }
+  .cm-tools:empty {
+    display: none;
+  }
+  .cm-replies .cm-body,
+  .cm-replies .cm-tools {
+    margin-left: 2.25rem;
+  }
+  [data-cm-reply-slot]:not(:empty) {
+    margin: 0.75rem 0 0 2.25rem;
+  }
+  .cm-link {
+    font-size: 0.8rem;
+    color: var(--color-text-light);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .cm-link:hover {
+    color: var(--color-text-dark);
+  }
+  .cm-del:hover {
+    color: #c2414b;
+  }
+  .cm-empty,
+  .cm-hidden {
+    font-size: 0.85rem;
+    color: var(--color-text-light);
+  }
+  .cm-foot {
+    font-size: 0.74rem;
+    color: var(--color-text-light);
+  }
+  /* 크루 캐릭터: 동그란 배경 + 픽셀 그림 */
+  .cm-pic {
+    flex: none;
+    overflow: hidden;
+    border-radius: 9999px;
+  }
+  .cm-pic img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .cm-foot a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .cm-error {
+    font-size: 0.85rem;
+    color: #c2414b;
+  }
+  :root.dark .cm-me,
+  :root.dark .cm-head time,
+  :root.dark .cm-link,
+  :root.dark .cm-empty,
+  :root.dark .cm-foot,
+  :root.dark .cm-hidden {
+    color: var(--color-darkmode-text-light);
+  }
+  :root.dark .cm-me b,
+  :root.dark .cm-head b,
+  :root.dark .cm-link:hover {
+    color: var(--color-darkmode-text-dark);
+  }
+  :root.dark .cm-form textarea {
+    border-color: var(--color-darkmode-border);
+    background: var(--color-darkmode-body);
+    color: var(--color-darkmode-text-dark);
+  }
+  :root.dark .cm-replies {
+    border-color: var(--color-darkmode-border);
+  }
+  :root.dark .cm-noimg {
+    background: var(--color-darkmode-light);
+  }
   .giscus-host {
     position: relative;
     min-height: 150px;
