@@ -13,7 +13,7 @@
 | 논문 리뷰 글 | `src/content/blog/<참여자 id>/<글 주소>.md` (파일 이름 = 글 주소 `/blog/<글 주소>/`) |
 | 웹 글쓰기 (/write) · 글 수정 (/edit) · 내 프로필 (/profile) · 건의사항 보드 (/board, `src/features/board/`, 메모는 `data/suggestions.json`) · 홈의 이번 주 논문 바로 고치기 (`src/layouts/components/ThisWeek.astro`) | `src/features/writer/` (GitHub 토큰으로 로그인해 글·이미지·이번 주 논문, 프로필을 커밋 하나로 저장) + `src/pages/write.astro`, `src/pages/profile.astro`. 오른쪽 위 내 아바타 메뉴는 `src/layouts/components/UserMenu.astro` (로그인 정보 `src/features/writer/auth.ts`). 글 댓글은 `src/features/comments/` (손님은 giscus, 로그인한 사람은 `members.ts` 가 같은 Discussions 에 바로 씀). GitHub 로그인과 마을 같이 접속·연구실 메모(`auth-worker/town.js`)는 GitHub App + Cloudflare Worker `auth-worker/` (배포 방법 `auth-worker/README.md`, 설정 `features.json` 의 `writing.client_id`·`auth_url`) |
 | 논문 정보 자동 채우기 | `pnpm paper:fill` (`scripts/paperFill.js`): `paper.url` 의 arXiv·DOI 로 title·authors·year·venue 채움. 웹 글쓰기의 "정보 채우기"는 `src/features/writer/paper.ts` (ACL Anthology·제목 검색도) |
-| 웹 글쓰기 도우미 | `src/features/writer/`: 올리기 전 검사 `lint.ts` (`scripts/checkContent.js` 의 글 규칙과 맞춘다. 규칙을 바꾸면 둘 다), 배포 알림 `deploy.ts`, 그림 줄이기 `images.ts`, 서식 단추 `mdtools.ts`. 임시 저장·태그 자동 완성은 `writer.ts`. 아바타 메뉴의 새 댓글 수는 `src/features/comments/members.ts` |
+| 웹 글쓰기 도우미 | `src/features/writer/`: 올리기 전 검사 `lint.ts` (`scripts/checkContent.js` 의 글 규칙과 맞춘다. 규칙을 바꾸면 둘 다), 배포 알림 `deploy.ts`, 그림 줄이기 `images.ts`, 서식 단축키 `mdtools.ts`. 임시 저장·태그 자동 완성은 `writer.ts`. 아바타 메뉴의 새 댓글 수는 `src/features/comments/members.ts` |
 | 글 템플릿 | 각 글 폴더의 `_template.md` (원본: `src/participants/_template/post.md`). `_` 로 시작하는 파일은 사이트에 안 올라간다 |
 | 참여자 소개 | `src/content/authors/<id>.md` |
 | 아바타·연구실·인사말 | `src/participants/<id>/profile.json` |
