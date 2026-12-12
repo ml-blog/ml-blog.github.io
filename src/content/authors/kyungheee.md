@@ -11,4 +11,4 @@ social:
     link: https://github.com/kyungheee
 ---
 
-ML Blog 참여자 khroh입니다. 읽은 논문을 정리해 올립니다.
+ML Blog 참여자 khroh입니다.
