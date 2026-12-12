@@ -8,8 +8,9 @@ import type { WriterData } from "./writer";
 export async function getWriterData(): Promise<WriterData | undefined> {
   const w = features.writing;
   if (!w?.enable) return undefined;
-  // 고치기 목록에는 작성 중(draft) 글도 넣는다
-  const posts = (await getCollection("blog")).filter((p) => !p.id.startsWith("_"));
+  // 작성 중(draft) 글은 넣지 않는다: 이 정보는 화면 HTML 에 그대로 실려서 누구나 볼 수 있다.
+  // 글 수정 목록의 작성 중 글은 로그인한 뒤 저장소에서 바로 읽어 온다 (writer.ts fillPostList)
+  const posts = (await getCollection("blog")).filter((p) => !p.id.startsWith("_") && !p.data.draft);
   const categories = [...new Set(posts.flatMap((p) => p.data.categories ?? []))].sort();
   // 태그 자동 완성 후보: 많이 쓴 순서
   const tagCount = new Map<string, number>();

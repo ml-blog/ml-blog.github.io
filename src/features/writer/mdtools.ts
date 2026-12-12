@@ -1,4 +1,4 @@
-// 본문 칸 서식 단추와 단축키. 글자를 넣을 때 execCommand("insertText") 를 써서 되돌리기(Ctrl/Cmd+Z)가 된다.
+// 본문 칸 서식 단축키 (화면에 단추는 없다). 글자를 넣을 때 execCommand("insertText") 를 써서 되돌리기(Ctrl/Cmd+Z)가 된다.
 export type Tool = { id: string; label: string; title: string; key?: string };
 
 export const TOOLS: Tool[] = [

@@ -6,18 +6,20 @@
 //  - 프로필 (/profile)   → src/content/authors/<id>.md + src/participants/<id>/profile.json
 // 한 번 저장 = 커밋 하나. 커밋되면 GitHub Actions 가 검사·빌드·배포를 한다 (1~2분).
 // 쓰는 사람을 돕는 것: 임시 저장(이 브라우저), 올리기 전 형식 검사(./lint.ts), 배포 결과 알림(./deploy.ts),
-// 그림 붙여넣기·끌어다 놓기·큰 그림 줄이기(./images.ts), 서식 단추·단축키(./mdtools.ts), 태그 자동 완성, 논문 정보 채우기(./paper.ts)
+// 그림 붙여넣기·끌어다 놓기·큰 그림 줄이기(./images.ts), 서식 단축키(./mdtools.ts), 태그 자동 완성, 논문 정보 채우기(./paper.ts)
 import { toEmbed } from "@/features/music/embed";
 import { slug } from "github-slugger";
 import { AVATAR_PRESETS, BACKGROUNDS, PRESET_IDS, TOWN_ME_KEY, bgColor, presetPhotoUrl } from "@/features/town/avatar";
 import { AUTH_EVENT, ORG, TOKEN_KEY, USER_KEY, type AuthUser, forgetApp, freshToken, logout, oauthReady, refreshLogin, startLogin, storedToken, viaApp } from "./auth";
 import kitPrompt from "@/avatars/avatar-generation-kit/prompt.md?raw";
 import { renderPreview } from "./preview";
-import { lookupPaper } from "./paper";
+import { lookupPaper, pickTags } from "./paper";
 import { fixBody, lintPost, type Issue } from "./lint";
 import { watchDeploy, type DeployState } from "./deploy";
 import { prepareImage, isImage } from "./images";
-import { TOOLS, applyTool, handleShortcut, insert } from "./mdtools";
+import { handleShortcut, insert } from "./mdtools";
+import { markRemoved } from "@/lib/removedPosts";
+import { deleteCommentsFor } from "@/features/comments/members";
 
 // 아바타 생성 키트 프롬프트에서 사람이 AI에 붙여 넣을 부분만 (Character brief ~ Negative constraints)
 const AVATAR_PROMPT = (() => {
@@ -39,7 +41,7 @@ export type WriterData = {
   repo: string;
   branch: string;
   authors: WriterAuthor[];
-  posts: { id: string; title: string; author: string; path: string }[];
+  posts: { id: string; title: string; author: string; path: string; draft?: boolean }[];
   categories: string[];
   tags: string[];
 };
@@ -93,6 +95,7 @@ export function buildPostMarkdown(f: {
   paper: { title: string; authors: string; year: string; venue: string; url: string };
   thumbnail: string;
   body: string;
+  draft?: boolean;
 }) {
   // 날짜는 한국 시간으로 (예: 2026-12-05T10:30:00+09:00)
   const kst = new Date(f.date.getTime() + 9 * 3600_000).toISOString().slice(0, 19) + "+09:00";
@@ -108,7 +111,7 @@ export function buildPostMarkdown(f: {
     if (f.paper.venue) lines.push(`  venue: ${q(f.paper.venue)}`);
   }
   if (f.thumbnail) lines.push(`thumbnail: ${q(f.thumbnail)}`);
-  lines.push("draft: false", "---", "", f.body.trim(), "");
+  lines.push(`draft: ${f.draft ? "true" : "false"}`, "---", "", f.body.trim(), "");
   return lines.join("\n");
 }
 
@@ -306,6 +309,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
   // 마지막으로 만든 커밋과, 배포가 끝나면 보여 줄 글 주소 (배포 결과 알림)
   let lastSha = "";
   let lastHref = "";
+  // 글쓰기에서 "임시 저장"을 눌렀는지 (draft: true 로 올린다)
+  let saveAsDraft = false;
 
   // ---------- GitHub API ----------
   const gh = async (path: string, init: RequestInit = {}, again = true): Promise<Response> => {
@@ -485,13 +490,11 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
         oauthReady()
           ? `${errorBox(msg)}
         <div class="writer-actions"><span class="writer-help">${esc(ORG || data.repo.split("/")[0])} 조직 멤버면 바로 들어올 수 있어요.</span>
-          <button type="button" class="btn btn-primary btn-sm" data-w-oauth>GitHub 로 로그인</button></div>
-      <details class="writer-help-box"><summary>토큰으로 로그인 (예전 방식)</summary>`
-          : ""
-      }
-      <form data-w-token class="writer-form">
+          <button type="button" class="btn btn-primary btn-sm" data-w-oauth>GitHub 로 로그인</button></div>`
+          : // GitHub 로그인 앱을 아직 설정하지 않았을 때만 토큰으로 들어온다 (features.json writing.client_id)
+            `<form data-w-token class="writer-form">
         <label>GitHub 토큰<input name="token" type="password" autocomplete="off" placeholder="github_pat_…" required /></label>
-        ${oauthReady() ? "" : errorBox(msg)}
+        ${errorBox(msg)}
         <div class="writer-actions">
           <label class="writer-check"><input type="checkbox" name="remember" /> 이 브라우저에 기억하기</label>
           <button type="submit" class="btn btn-primary btn-sm">로그인</button>
@@ -504,9 +507,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
           <li>Repository permissions 에서 <b>Contents</b> 를 <b>Read and write</b> 로 바꾸고 만듭니다.</li>
           <li>나온 토큰(github_pat_…)을 위 칸에 붙여 넣습니다.</li>
         </ol>
-        <p>조직이 토큰 승인을 요구하면 만든 직후에는 "pending" 상태라 읽기만 되고 저장이 안 돼요. 조직 관리자에게 승인해 달라고 하세요.</p>
-        <p>토큰은 이 브라우저에만 저장되고 GitHub 말고는 어디에도 보내지 않아요. 저장소에 쓸 권한이 없으면 관리자에게 협업자로 추가해 달라고 하세요.</p>
-      </details>${oauthReady() ? "</details>" : ""}
+      </details>`
+      }
     </div>`;
   };
 
@@ -534,26 +536,18 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
           <button type="button" data-w-md-tab="write" aria-pressed="true">쓰기</button>
           <button type="button" data-w-md-tab="preview" aria-pressed="false">미리 보기</button>
         </div></div>
-      <div class="writer-md-tools" role="toolbar" aria-label="서식">${TOOLS.map(
-        (t) => `<button type="button" data-w-tool="${t.id}" title="${esc(t.title)}" aria-label="${esc(t.title)}">${esc(t.label)}</button>`,
-      ).join("")}<span class="writer-md-hint">그림은 붙여넣거나 끌어다 놓아도 돼요 · Ctrl/⌘+S 저장</span></div>
       ${textarea}
       <div class="writer-md-preview content" data-w-md-preview></div>
     </div>`;
 
   const postForm = () => {
+    // 글쓴이는 고르지 않는다: 로그인한 내 프로필로 올린다
     const mine = me();
-    const authorOpts = data.authors
-      .map((a) => `<option value="${esc(a.id)}"${mine?.id === a.id ? " selected" : ""}>${esc(a.name)}</option>`)
-      .join("");
     return `<form data-w-post class="writer-form">
         ${mine ? "" : `<p class="writer-note">아직 참여자로 등록되지 않았어요. <a class="writer-link" href="/profile">프로필 등록</a>을 먼저 하면 내 이름으로 올릴 수 있어요.</p>`}
-        <div class="writer-row">
-          <label>글쓴이<select name="author" required>${authorOpts}</select></label>
-          <label>분야<input name="category" list="writer-cats" placeholder="예: NLP" required /></label>
-          <datalist id="writer-cats">${data.categories.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>
-        </div>
         <label>글 제목<input name="title" required maxlength="120" placeholder="예: LoRA: 적은 파라미터로 대형 모델 미세조정하기" /></label>
+        <label>분야<input name="category" list="writer-cats" placeholder="예: NLP" required /></label>
+        <datalist id="writer-cats">${data.categories.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>
         <fieldset class="writer-box">
           <legend>논문 정보</legend>
           <div class="writer-inline">
@@ -566,15 +560,15 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
             <label>연도<input name="paperYear" inputmode="numeric" pattern="\\d{4}" maxlength="4" placeholder="2021" /></label>
             <label>학회·저널<input name="paperVenue" placeholder="ICLR 2022" /></label>
           </div>
-          <p class="writer-help">링크를 넣고 <b>정보 채우기</b>를 누르면 비어 있는 칸이 채워져요. arXiv 논문은 실린 학회도 찾아요. OpenReview 처럼 직접 못 읽는 링크는 논문 제목을 적고 누르면 제목으로 찾아요.</p>
-          <p class="writer-help" data-w-slug>글 주소는 논문 제목으로 자동으로 정해져요.</p>
+          <label class="writer-tags">태그<input name="tags" autocomplete="off" placeholder="쉼표로 구분: fine-tuning, llm" /><span class="writer-suggest" data-w-suggest hidden></span></label>
+          <p class="writer-help">링크를 넣고 <b>정보 채우기</b>를 누르면 비어 있는 칸이 태그까지 채워져요. arXiv 논문은 실린 학회도 찾아요. OpenReview 처럼 직접 못 읽는 링크는 논문 제목을 적고 누르면 제목으로 찾아요.</p>
         </fieldset>
-        <label class="writer-tags">태그<input name="tags" autocomplete="off" placeholder="쉼표로 구분: fine-tuning, llm" /><span class="writer-suggest" data-w-suggest hidden></span></label>
         ${mdEditor("본문 (Markdown · 수식 $…$ · 제목은 ## 부터)", `<textarea name="body" rows="16" aria-label="본문" placeholder="## 문제&#10;&#10;## 방법&#10;&#10;## 논문 결과&#10;&#10;## 정리"></textarea>`)}
         ${imagePicker(true)}
         <div data-w-lint></div>
         <div data-w-msg></div>
-        <div class="writer-actions"><span class="writer-help">올리면 바로 공개돼요. 쓰는 내용은 이 브라우저에 임시 저장돼요.</span>
+        <div class="writer-actions"><span class="writer-help">올리면 바로 공개돼요. <b>임시 저장</b>은 사이트에 안 보이게 저장해 두고, 글 수정에서 이어 써요.</span>
+          <button type="submit" class="btn btn-outline-primary btn-sm" data-w-save-draft>임시 저장</button>
           <button type="submit" class="btn btn-primary btn-sm" data-w-submit>올리기</button></div>
       </form>`;
   };
@@ -582,9 +576,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
   // 글 수정: Papers 화면처럼 내 글 카드 목록 → 누르면 그 글 편집기
   // 카드는 write.astro 가 빌드 때 썸네일까지 그려 둔 <template data-writer-cards> 에서 내 것만 꺼내 쓴다
   const editForm = () => {
-    const mine = data.posts.filter((p) => p.author === myId());
-    if (!mine.length) return `<p class="writer-text">아직 올린 글이 없어요. <a class="writer-link" href="/write">글쓰기</a>에서 먼저 올려 보세요.</p>`;
     return `<div class="row" data-w-list></div>
+      <p class="writer-text" data-w-list-note>내 글을 불러오는 중…</p>
       <form data-w-edit class="writer-form" hidden>
         <div class="writer-edit-head">
           <button type="button" class="writer-link" data-w-back>← 글 목록</button>
@@ -596,7 +589,6 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
             <div class="writer-row">
               <label>분야<input name="category" list="writer-cats" placeholder="예: NLP" /></label>
               <datalist id="writer-cats">${data.categories.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist>
-              <label class="writer-tags">태그<input name="tags" autocomplete="off" placeholder="쉼표로 구분: fine-tuning, llm" /><span class="writer-suggest" data-w-suggest hidden></span></label>
             </div>
             <label>글 제목<input name="title" maxlength="120" /></label>
             <label>한 줄 요약 (선택 · 목록과 공유 카드에 보여요)<input name="description" maxlength="200" /></label>
@@ -612,6 +604,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
                 <label>연도<input name="paperYear" inputmode="numeric" maxlength="4" placeholder="2021" /></label>
                 <label>학회·저널<input name="paperVenue" placeholder="ICLR 2022" /></label>
               </div>
+              <label class="writer-tags">태그<input name="tags" autocomplete="off" placeholder="쉼표로 구분: fine-tuning, llm" /><span class="writer-suggest" data-w-suggest hidden></span></label>
             </fieldset>
             ${mdEditor("본문 (Markdown · 수식 $…$ · 제목은 ## 부터)", `<textarea name="body" rows="18" aria-label="본문"></textarea>`)}
           </div>
@@ -876,7 +869,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
   const wireSlug = () => {
     const form = el.querySelector<HTMLFormElement>("[data-w-post]");
     if (!form) return;
-    const out = form.querySelector<HTMLElement>("[data-w-slug]")!;
+    const out = form.querySelector<HTMLElement>("[data-w-slug]");
+    if (!out) return; // 글 주소 안내 줄은 화면에서 뺐다 (주소는 그래도 논문 제목으로 자동)
     const show = () => {
       const id = postSlug(val(form, "paperTitle") || val(form, "title"), val(form, "paperYear"));
       out.innerHTML = id ? `글 주소: <b>/blog/${esc(id)}</b> (논문 제목으로 자동)` : "글 주소는 논문 제목으로 자동으로 정해져요.";
@@ -900,7 +894,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       if (!previewUrls.has(up.file)) previewUrls.set(up.file, URL.createObjectURL(up.file));
       return previewUrls.get(up.file)!;
     }
-    const author = editing?.author || val(form, "author");
+    const author = editing?.author || (me()?.id ?? "");
     return `https://raw.githubusercontent.com/${data.repo}/${data.branch}/src/content/blog/${author}/img/${encodeURIComponent(name)}`;
   };
   const drawPreview = (box: HTMLElement) => {
@@ -997,9 +991,9 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
 
   const savePost = async (form: HTMLFormElement) => {
     const v = (n: string) => val(form, n);
-    const author = v("author");
+    const author = me()?.id ?? "";
     const title = v("title");
-    if (!author) throw new Error("글쓴이를 골라 주세요. 참여자가 아니면 프로필 등록을 먼저 해 주세요.");
+    if (!author) throw new Error("참여자로 등록해야 글을 올릴 수 있어요. 프로필 등록을 먼저 해 주세요.");
     // 본문 칸은 미리 보기 중에 숨겨질 수 있어서 브라우저 필수 검사 대신 여기서 확인한다
     if (!v("body")) throw new Error("본문을 적어 주세요.");
     const id = postSlug(v("paperTitle") || title, v("paperYear"));
@@ -1021,32 +1015,70 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       paper: { title: v("paperTitle"), authors: v("paperAuthors"), year: v("paperYear"), venue: v("paperVenue"), url: v("paperUrl") },
       thumbnail: thumb,
       body,
+      draft: saveAsDraft,
     });
-    await commit([{ path, text: md }, ...files], `Add review: ${v("paperTitle") || title}`);
-    data.posts.push({ id, title, author, path });
+    await commit([{ path, text: md }, ...files], `${saveAsDraft ? "Add draft" : "Add review"}: ${v("paperTitle") || title}`);
+    data.posts.push({ id, title, author, path, draft: saveAsDraft });
     if (!data.categories.includes(v("category"))) data.categories.push(v("category"));
     lastHref = `/blog/${id}`;
     for (const t of list(v("tags"))) if (!data.tags.includes(t)) data.tags.push(t);
+    if (saveAsDraft) {
+      lastSha = ""; // 사이트에 안 나오니 배포를 지켜볼 것이 없다
+      return done("임시 저장했어요", "사이트에는 안 보여요. 글 수정에서 이어 쓰고, 다 쓰면 '작성 중' 표시를 끄고 저장해요", { href: "/edit", label: "글 수정" });
+    }
     return done("글을 올렸어요", "사이트에 반영되는 것을 지켜보고 있어요");
   };
 
   // 내 글 카드를 목록에 넣는다. 빌드 뒤에 올린 글·초안처럼 카드가 없는 글은 제목만 있는 카드로
-  const fillPostList = () => {
+  const card = (p: WriterData["posts"][number]) =>
+    `<div class="writer-post mb-14 md:col-6 lg:col-4" data-w-open="${esc(p.id)}" title="눌러서 고치기"><div class="post-card group">
+      <a href="#" class="writer-post-thumb" aria-label="${esc(p.title)}"></a>
+      <h3 class="mb-3 break-keep text-xl leading-snug"><a href="#" class="post-card-title">${esc(p.title)}</a></h3>
+      <p class="text-sm text-text-light dark:text-darkmode-text-light">${p.draft ? "작성 중 · 사이트에 안 보여요" : "아직 사이트에 반영 전인 글"}</p></div></div>`;
+  // 내 글 카드: 빌드 때 그려 둔 공개 글 + 저장소에서 바로 읽은 작성 중·배포 전 글
+  // (작성 중 글은 공개 화면 HTML 에 넣지 않으니 로그인한 뒤 여기서 읽는다)
+  const fillPostList = async () => {
     const list = el.querySelector<HTMLElement>("[data-w-list]");
+    const note = el.querySelector<HTMLElement>("[data-w-list-note]");
     if (!list) return;
+    const id = myId();
     const cards = document.querySelector<HTMLTemplateElement>("template[data-writer-cards]")?.content;
-    for (const p of data.posts.filter((x) => x.author === myId())) {
+    for (const p of data.posts.filter((x) => x.author === id && !x.draft)) {
       const built = cards?.querySelector<HTMLElement>(`[data-w-open="${CSS.escape(p.id)}"]`);
-      if (built) list.append(built.cloneNode(true));
-      else
-        list.insertAdjacentHTML(
-          "beforeend",
-          `<div class="writer-post mb-14 md:col-6 lg:col-4" data-w-open="${esc(p.id)}" title="눌러서 고치기"><div class="post-card group">
-            <a href="#" class="writer-post-thumb" aria-label="${esc(p.title)}"></a>
-            <h3 class="mb-3 break-keep text-xl leading-snug"><a href="#" class="post-card-title">${esc(p.title)}</a></h3>
-            <p class="text-sm text-text-light dark:text-darkmode-text-light">아직 사이트에 반영 전이거나 작성 중인 글</p></div></div>`,
-        );
+      list.insertAdjacentHTML("beforeend", built ? built.outerHTML : card(p));
     }
+    try {
+      const dir = `src/content/blog/${id}`;
+      const names = (await listDir(dir)).filter((n) => n.endsWith(".md") && !n.startsWith("_"));
+      const known = new Set(data.posts.filter((p) => p.author === id).map((p) => p.id));
+      const extra = await Promise.all(
+        names
+          .map((n) => n.replace(/\.md$/, ""))
+          .filter((pid) => !known.has(pid))
+          .map(async (pid) => {
+            const file = await getFile(`${dir}/${pid}.md`);
+            let title = pid;
+            let draft = false;
+            try {
+              const f = readPostFields(splitFront(file?.text ?? "")?.front ?? "");
+              title = f.title || pid;
+              draft = f.draft;
+            } catch {
+              /* 제목을 못 읽으면 파일 이름 */
+            }
+            return { id: pid, title, author: id, path: `${dir}/${pid}.md`, draft };
+          }),
+      );
+      // 작성 중 글을 맨 앞에
+      for (const p of extra.sort((a, b) => Number(b.draft) - Number(a.draft))) {
+        data.posts.push(p);
+        list.insertAdjacentHTML(p.draft ? "afterbegin" : "beforeend", card(p));
+      }
+    } catch {
+      /* 저장소를 못 읽으면 공개 글만 */
+    }
+    if (note) note.innerHTML = list.children.length ? "" : `아직 올린 글이 없어요. <a class="writer-link" href="/write">글쓰기</a>에서 먼저 올려 보세요.`;
+    if (note && !note.textContent) note.remove();
   };
 
   // 카드를 누르면: 목록을 숨기고 그 글을 불러와 편집기를 연다
@@ -1211,12 +1243,29 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     const inDir = new Set(await listDir(`src/content/blog/${author}/img`));
     const images = [...mine].filter((n) => inDir.has(n)).map((n) => ({ path: `src/content/blog/${author}/img/${n}`, remove: true }));
     const id = name.replace(/\.md$/, "");
-    await commit([{ path, remove: true }, ...images], `Remove review: ${id}`);
+    // 좋아요 수(src/data/likes.json)에서도 뺀다
+    const extra: NewFile[] = [];
+    const likes = await getFile("src/data/likes.json").catch(() => null);
+    if (likes) {
+      try {
+        const all = JSON.parse(likes.text) as Record<string, number>;
+        if (`/blog/${id}` in all) {
+          delete all[`/blog/${id}`];
+          extra.push({ path: "src/data/likes.json", text: JSON.stringify(all, null, 2) + "\n" });
+        }
+      } catch {
+        /* 못 읽으면 그대로 둔다 */
+      }
+    }
+    await commit([{ path, remove: true }, ...images, ...extra], `Remove review: ${id}`);
+    // 이 브라우저의 목록·마을에서 바로 숨기고, 글의 댓글 모음도 지운다
+    markRemoved(id);
+    const commentsGone = await deleteCommentsFor(id);
     data.posts = data.posts.filter((p) => p.path !== path);
     editing = null;
     lastHref = "";
     localStorage.removeItem(`${DRAFT_PREFIX}edit:${path}`);
-    return done("글을 지웠어요", "사이트에서 사라지는 것을 지켜보고 있어요");
+    return done("글을 지웠어요", commentsGone ? "댓글까지 지웠어요. 사이트에서 사라지는 것을 지켜보고 있어요" : "댓글은 지우지 못했어요. 사이트에서 사라지는 것을 지켜보고 있어요");
   };
 
   const saveProfile = async (form: HTMLFormElement) => {
@@ -1307,7 +1356,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       body = field(form, "body").value;
       paper = { url: val(form, "paperUrl"), title: val(form, "paperTitle"), year: val(form, "paperYear") };
     }
-    const author = editing?.author || val(form, "author");
+    const author = editing?.author || (me()?.id ?? "");
     const inRepo = author ? await repoImages(author) : new Set<string>();
     return lintPost({
       title,
@@ -1458,12 +1507,6 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       backToList();
       return;
     }
-    const tool = t.closest<HTMLElement>("[data-w-tool]");
-    if (tool) {
-      const area = tool.closest<HTMLElement>("[data-w-md]")!.querySelector<HTMLTextAreaElement>("textarea")!;
-      applyTool(area, tool.dataset.wTool!);
-      return;
-    }
     const tagBtn = t.closest<HTMLElement>("[data-w-tag]");
     if (tagBtn) {
       pickTag(tagBtn.closest("label")!.querySelector("input")!, tagBtn.dataset.wTag!);
@@ -1497,7 +1540,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     if (del) {
       if (busy || !editing) return;
       const title = el.querySelector<HTMLElement>("[data-w-editing-title]")?.textContent || "이 글";
-      if (!confirm(`「${title}」 글을 지울까요?\n\n사이트에서 사라지고, 이 글에만 쓴 그림도 같이 지워져요.\n되돌리려면 저장소 기록에서 복구해야 해요.`)) return;
+      if (!confirm(`「${title}」 글을 지울까요?\n\n사이트의 모든 목록에서 사라지고, 이 글에만 쓴 그림과 댓글·좋아요도 같이 지워져요.\n되돌리려면 저장소 기록에서 복구해야 해요.`)) return;
       busy = true;
       del.disabled = true;
       del.textContent = "지우는 중…";
@@ -1538,7 +1581,13 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
         set("paperAuthors", info.authors);
         set("paperYear", info.year);
         set("paperVenue", info.venue);
+        // 태그 칸이 비어 있으면 논문 핵심어로 채운다 (사이트에 있는 태그를 먼저)
+        if (field("tags") && !field("tags").value.trim()) {
+          const tags = pickTags(info.keywords, data.tags, info.title);
+          if (tags.length) field("tags").value = tags.join(", ");
+        }
         field("paperTitle").dispatchEvent(new Event("input"));
+        field("tags")?.dispatchEvent(new Event("input", { bubbles: true }));
         showMsg("");
       } catch (err) {
         showMsg((err as Error).message);
@@ -1624,7 +1673,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
           : null;
     if (!save) return;
     busy = true;
-    const btn = form.querySelector<HTMLButtonElement>("[data-w-submit]")!;
+    saveAsDraft = Boolean((e as SubmitEvent).submitter?.matches("[data-w-save-draft]"));
+    const btn = saveAsDraft ? form.querySelector<HTMLButtonElement>("[data-w-save-draft]")! : form.querySelector<HTMLButtonElement>("[data-w-submit]")!;
     const label = btn.textContent;
     btn.disabled = true;
     const isPost = form.matches("[data-w-post], [data-w-edit]");
@@ -1634,7 +1684,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       const issues = await lintForm(form).catch(() => [] as Issue[]);
       const snap = JSON.stringify(readValues(form)) + uploads.map((u) => u.name).join();
       const hasError = issues.some((i) => i.level === "error");
-      if (hasError || (issues.length && form.dataset.lintSeen !== snap)) {
+      // 임시 저장은 경고로 멈추지 않는다 (오류는 배포를 막으니 고쳐야 한다)
+      if (hasError || (!saveAsDraft && issues.length && form.dataset.lintSeen !== snap)) {
         form.dataset.lintSeen = snap;
         showLint(form, issues);
         showMsg("");
@@ -1695,7 +1746,8 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       }
     }
     const area = t.matches("[data-w-md] textarea") ? (t as HTMLTextAreaElement) : null;
-    handleShortcut(e, area, () => form.requestSubmit());
+    // 글쓰기에서는 Ctrl/Cmd+S 가 바로 공개하지 않게 "임시 저장"으로
+    handleShortcut(e, area, () => form.requestSubmit(form.querySelector<HTMLButtonElement>("[data-w-save-draft]") ?? undefined));
   });
   el.addEventListener("focusout", (e) => {
     const t = e.target as HTMLElement;

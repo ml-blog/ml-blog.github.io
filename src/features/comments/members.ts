@@ -351,3 +351,17 @@ export async function newCommentsOnMyPosts(postIds: string[], force = false): Pr
   sessionStorage.setItem(CACHE_KEY, JSON.stringify({ tag: cacheTag, at: Date.now(), value }));
   return value;
 }
+
+// 글을 지우면 그 글의 댓글 모음(Discussion)도 지운다. 없으면 아무것도 안 한다.
+// 앱 권한이 없거나 실패하면 false (글 삭제는 그대로 진행된다)
+export async function deleteCommentsFor(postId: string): Promise<boolean> {
+  try {
+    const term = `blog/${postId}`;
+    const found = await findDiscussion(term, await sha1(term));
+    if (!found) return true;
+    await gql(`mutation($id: ID!) { deleteDiscussion(input: { id: $id }) { clientMutationId } }`, { id: found.id });
+    return true;
+  } catch {
+    return false;
+  }
+}

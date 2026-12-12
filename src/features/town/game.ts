@@ -1,3 +1,4 @@
+import { removedIds } from "@/lib/removedPosts";
 import {
   BACKGROUNDS,
   cleanLook,
@@ -988,6 +989,19 @@ export function mountTown(root: HTMLElement): () => void {
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => (toastEl.hidden = true), 4500);
   };
+  // 지워진 글을 빼고, 보고 있는 방이면 다시 짓는다
+  const dropPosts = (ids: string[]) => {
+    if (!ids.length) return;
+    const gone = new Set(ids);
+    const keep = (list: TownPost[]) => {
+      for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i].id)) list.splice(i, 1);
+    };
+    keep(data.posts);
+    for (const b of world.buildings) if (b.posts && b.posts !== data.posts) keep(b.posts);
+    for (const n of npcs) if (n.latest && gone.has(n.latest.id)) n.latest = data.posts.filter((p) => p.author === n.authorId).sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (room && lastBuilding) enter(lastBuilding, { x: player.x, y: player.y });
+    else renderPanel();
+  };
   const addPosts = (incoming: TownPost[], opts: { pending?: boolean; quiet?: boolean } = {}) => {
     if (!opts.pending) for (const p of incoming) pendingIds.delete(p.id);
     const fresh = incoming.filter((p) => !data.posts.some((x) => x.id === p.id));
@@ -1027,6 +1041,8 @@ export function mountTown(root: HTMLElement): () => void {
       const j = (await res.json()) as { posts: TownPost[]; thisWeek?: TownData["thisWeek"] };
       if (!alive) return;
       addPosts(j.posts);
+      // 지워진 글은 도서관·연구실에서도 뺀다 (방금 올려 배포 중인 글은 남긴다)
+      dropPosts(data.posts.filter((p) => !pendingIds.has(p.id) && !j.posts.some((x) => x.id === p.id)).map((p) => p.id));
       // 제목·발표자·날짜·링크 중 하나라도 바뀌면 게시판을 바꾼다 (알림은 논문이 바뀔 때만)
       if (JSON.stringify(j.thisWeek ?? null) !== JSON.stringify(data.thisWeek ?? null))
         setThisWeek(j.thisWeek, j.thisWeek?.paper !== data.thisWeek?.paper);
@@ -1034,6 +1050,8 @@ export function mountTown(root: HTMLElement): () => void {
       /* 오프라인이면 다음에 */
     }
   };
+  // 이 브라우저에서 방금 지운 글은 배포 전이라도 바로 뺀다
+  dropPosts([...removedIds()].filter((id) => data.posts.some((p) => p.id === id)));
   const liveTimer = window.setInterval(pollLive, 60_000);
   const onVisible = () => !document.hidden && void pollLive();
   document.addEventListener("visibilitychange", onVisible);

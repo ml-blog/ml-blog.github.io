@@ -103,16 +103,12 @@
   border-color: var(--w-dark) !important;
   box-shadow: none !important;
 }
+/* 본문 칸도 위 입력칸들과 같은 글꼴·크기 */
 .writer textarea {
   resize: vertical;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.86rem !important;
-  line-height: 1.6;
-}
-/* 프로필 자기소개는 글처럼 보통 글꼴로 (글 편집기만 코드 글꼴) */
-.writer-profile textarea {
   font-family: inherit;
-  font-size: 0.92rem !important; /* 위 입력칸들과 같은 크기 */
+  font-size: 0.92rem !important;
+  line-height: 1.7;
 }
 .writer-row {
   display: grid;
@@ -124,6 +120,15 @@
   grid-template-columns: 1fr auto;
   align-items: end;
   gap: 0.5rem;
+}
+/* 정보 채우기: 작은 단추를 옆 입력칸(높이 2.83rem)의 세로 가운데에 */
+.writer-inline > .btn {
+  display: inline-flex;
+  align-items: center;
+  height: 2.1rem;
+  margin-bottom: calc((2.83rem - 2.1rem) / 2);
+  padding: 0 0.75rem;
+  font-size: 0.8rem;
 }
 .writer-box {
   display: grid;
@@ -661,41 +666,6 @@
   color: inherit;
 }
 
-/* 서식 단추 줄 (미리 보기 중에는 숨긴다) */
-.writer-md-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.2rem;
-}
-.writer-md-tools button {
-  min-width: 1.9rem;
-  padding: 0.18rem 0.45rem;
-  border: 1px solid var(--w-border);
-  border-radius: 0.3rem;
-  background: var(--w-body);
-  color: var(--w-dark);
-  font-size: 0.76rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-.writer-md-tools button:hover {
-  background: var(--w-light);
-}
-.writer-md-tools [data-w-tool="bold"] {
-  font-weight: 800;
-}
-.writer-md-tools [data-w-tool="italic"] {
-  font-style: italic;
-}
-.writer-md-hint {
-  margin-left: auto;
-  color: var(--w-muted);
-  font-size: 0.72rem;
-}
-.writer-md.is-preview .writer-md-tools {
-  display: none;
-}
 /* 그림을 끌어다 놓는 중 */
 .writer-md.is-drop textarea {
   outline: 2px dashed var(--w-dark);
@@ -871,4 +841,18 @@
   .writer-deploy-dot {
     animation: none !important;
   }
+}
+
+/* 아래 단추(임시 저장·올리기)는 글자가 줄바꿈되지 않게 */
+.writer-actions .btn {
+  flex: none;
+  white-space: nowrap;
+}
+/* 안내 글은 왼쪽을 채우고, 단추들은 오른쪽에 붙여 모은다 */
+.writer-actions > .writer-help {
+  flex: 1;
+  min-width: 0;
+}
+.writer-actions > .btn + .btn {
+  margin-left: -0.25rem; /* 단추 사이는 0.5rem */
 }

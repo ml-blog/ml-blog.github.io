@@ -14,7 +14,8 @@ const authors = (await getTownAuthors()).map((a) => {
   return { id: a.id, name: a.name, photo: pic.photo, bg: pic.bg };
 });
 // 글 주소 → 글쓴이 (내 글에 달린 새 댓글을 셀 때)
-const posts = (await getCollection("blog")).filter((p) => !p.id.startsWith("_")).map((p) => ({ id: p.id, author: p.data.author, title: p.data.title }));
+// 작성 중(draft) 글은 넣지 않는다: 모든 화면 HTML 에 들어가서 제목이 새어 나가면 안 된다
+const posts = (await getCollection("blog")).filter((p) => !p.id.startsWith("_") && !p.data.draft).map((p) => ({ id: p.id, author: p.data.author, title: p.data.title }));
 // 손님 캐릭터 후보: 모든 후보 그림 + 기본 배경색
 const guests = PRESET_IDS.map((p) => {
   const pic = pictureOf(presetLook(p));
@@ -54,6 +55,7 @@ const guests = PRESET_IDS.map((p) => {
     type AuthUser,
   } from "@/features/writer/auth";
   import { markCommentsSeen, newCommentsOnMyPosts } from "@/features/comments/members";
+  import { hideRemoved } from "@/lib/removedPosts";
 
   type Data = {
     authors: { id: string; name: string; photo: string; bg: string }[];
@@ -202,7 +204,11 @@ const guests = PRESET_IDS.map((p) => {
   };
 
   // 페이지를 옮길 때마다 (ClientRouter) 다시 그린다
-  document.addEventListener("astro:page-load", () => roots().forEach(paint));
+  document.addEventListener("astro:page-load", () => {
+    roots().forEach(paint);
+    // 방금 지운 글은 배포 전에도 목록에서 숨긴다 (모든 화면에 이 메뉴가 있어서 여기서 한다)
+    hideRemoved();
+  });
   window.addEventListener(AUTH_EVENT, () => roots().forEach(paint));
   // 글 아래 댓글을 열어 봤으면 숫자를 다시 센다
   window.addEventListener("ml-blog-comments-seen", () => roots().forEach(paint));
