@@ -184,6 +184,10 @@
   @apply prose-hr:border-border dark:prose-hr:border-darkmode-border;
   @apply prose-pre:rounded-lg prose-pre:bg-light dark:prose-pre:bg-darkmode-light;
   @apply prose-code:text-darkmode-text-dark;
+  /* 문장 속 코드(`코드`): 흰 글자라 밝은 화면에서 안 보이던 것을 옅은 회색 바탕 + 진한 글자로. 코드 블록(pre)은 shiki 색 그대로 */
+  @apply [&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-light [&_:not(pre)>code]:px-[0.35em] [&_:not(pre)>code]:py-[0.1em] [&_:not(pre)>code]:text-[0.9em] [&_:not(pre)>code]:font-medium [&_:not(pre)>code]:text-text-dark;
+  @apply dark:[&_:not(pre)>code]:bg-darkmode-light dark:[&_:not(pre)>code]:text-darkmode-text-dark;
+  @apply [&_:not(pre)>code]:before:content-none [&_:not(pre)>code]:after:content-none;
   @apply prose-li:text-text dark:prose-li:text-darkmode-text;
   /* 인용: 굵은 상자 대신 얇은 왼쪽 선 + 본문 크기 글씨 (따옴표 없음) */
   @apply prose-blockquote:my-8 prose-blockquote:border-l-[3px] prose-blockquote:border-border prose-blockquote:py-1 prose-blockquote:pl-5 prose-blockquote:pr-0 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-text-light dark:prose-blockquote:border-darkmode-border dark:prose-blockquote:text-darkmode-text-light;
