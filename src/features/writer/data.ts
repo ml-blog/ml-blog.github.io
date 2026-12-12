@@ -11,6 +11,10 @@ export async function getWriterData(): Promise<WriterData | undefined> {
   // 고치기 목록에는 작성 중(draft) 글도 넣는다
   const posts = (await getCollection("blog")).filter((p) => !p.id.startsWith("_"));
   const categories = [...new Set(posts.flatMap((p) => p.data.categories ?? []))].sort();
+  // 태그 자동 완성 후보: 많이 쓴 순서
+  const tagCount = new Map<string, number>();
+  for (const t of posts.flatMap((p) => p.data.tags ?? [])) tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
+  const tags = [...tagCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
   const authors = (await getTownAuthors()).map((a) => {
     const look = (a.look ?? {}) as Record<string, string>;
     return {
@@ -30,5 +34,6 @@ export async function getWriterData(): Promise<WriterData | undefined> {
     authors,
     posts: posts.map((p) => ({ id: p.id, title: p.data.title, author: p.data.author, path: p.filePath ?? `src/content/blog/${p.data.author}/${p.id}.md` })),
     categories,
+    tags,
   };
 }

@@ -1,6 +1,6 @@
 ---
 // ✍️ 글쓰기: GitHub 로 로그인해 새 논문 리뷰를 웹에서 바로 올린다 (src/features/writer)
-// 오른쪽 위 내 아바타 메뉴의 "글쓰기". 내 글 수정은 /edit, 프로필은 /profile, 이번 주 논문은 홈에서 바로
+// 오른쪽 위 내 아바타 메뉴의 "글쓰기". 글 수정은 /edit, 프로필은 /profile, 이번 주 논문은 홈에서 바로
 import Base from "@/layouts/Base.astro";
 import PageHeader from "@/partials/PageHeader.astro";
 import { getWriterData } from "@/features/writer/data";
@@ -11,7 +11,7 @@ if (!data) return Astro.redirect("/404");
 ---
 
 <Base title="Write" description="논문 리뷰를 웹에서 바로 올려요">
-  <PageHeader title="Write" raw description="GitHub 로 로그인하면 여기서 쓴 내용이 저장소에 바로 올라가요" />
+  <PageHeader title="Write" raw description="읽은 논문을 정리해 올려요" />
   <section class="section pt-10">
     <div class="container">
       <div class="writer" data-writer={JSON.stringify(data)} data-writer-mode="write">

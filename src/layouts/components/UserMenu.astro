@@ -1,17 +1,20 @@
 ---
 // 오른쪽 위 내 아바타 메뉴.
 //  - /write·/profile 에서 GitHub 로 로그인했으면: 내 캐릭터(참여자면 마을 캐릭터, 아직 등록 전이면 GitHub 사진)와 이름
-//    → 누르면 내 프로필 / 글쓰기 / 내 글 수정 / 내 글 목록 / 건의사항 / 로그아웃 (글쓰기는 위 메뉴에 없고 여기로만 간다)
+//    → 누르면 내 프로필 / 글쓰기 / 글 수정 / 내 글 목록 / 건의사항 / 로그아웃 (글쓰기는 위 메뉴에 없고 여기로만 간다)
 //  - 로그인 안 했으면: 랜덤 캐릭터 + "손님" → 누르면 로그인
 // 로그인 정보는 src/features/writer/auth.ts (글쓰기 화면과 같은 토큰). 화면은 브라우저에서 그린다.
 import { PRESET_IDS, pictureOf, presetLook, profileLook } from "@/features/town/avatar";
 import { getTownAuthors } from "@/lib/townData";
+import { getCollection } from "astro:content";
 
 // 참여자 id → 이름·프로필 사진 (빌드 때 정해진다)
 const authors = (await getTownAuthors()).map((a) => {
   const pic = pictureOf(profileLook(a.look, a.id));
   return { id: a.id, name: a.name, photo: pic.photo, bg: pic.bg };
 });
+// 글 주소 → 글쓴이 (내 글에 달린 새 댓글을 셀 때)
+const posts = (await getCollection("blog")).filter((p) => !p.id.startsWith("_")).map((p) => ({ id: p.id, author: p.data.author, title: p.data.title }));
 // 손님 캐릭터 후보: 모든 후보 그림 + 기본 배경색
 const guests = PRESET_IDS.map((p) => {
   const pic = pictureOf(presetLook(p));
@@ -19,7 +22,7 @@ const guests = PRESET_IDS.map((p) => {
 });
 ---
 
-<div class="user-menu" data-user-menu={JSON.stringify({ authors, guests })}>
+<div class="user-menu" data-user-menu={JSON.stringify({ authors, guests, posts })}>
   <button
     type="button"
     class="user-menu-button"
@@ -29,6 +32,7 @@ const guests = PRESET_IDS.map((p) => {
   >
     <span class="user-menu-pic" data-user-pic></span>
     <span class="user-menu-name" data-user-name>손님</span>
+    <span class="user-menu-badge" data-user-badge hidden></span>
     <svg class="user-menu-caret" viewBox="0 0 20 20" aria-hidden="true">
       <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z"></path>
     </svg>
@@ -49,10 +53,12 @@ const guests = PRESET_IDS.map((p) => {
     storedUser,
     type AuthUser,
   } from "@/features/writer/auth";
+  import { markCommentsSeen, newCommentsOnMyPosts } from "@/features/comments/members";
 
   type Data = {
     authors: { id: string; name: string; photo: string; bg: string }[];
     guests: { preset: string; photo: string; bg: string }[];
+    posts: { id: string; author: string; title: string }[];
   };
 
   const GUEST_KEY = "ml-blog-guest-look";
@@ -146,14 +152,47 @@ const guests = PRESET_IDS.map((p) => {
     list.innerHTML = `
       <p class="user-menu-who"><b>${esc(a?.name ?? user.login)}</b><span>@${esc(user.login)}${a ? "" : " · 프로필 등록 전"}</span></p>
       ${item("/profile", a ? "내 프로필" : "프로필 등록")}
+      <div data-user-news></div>
       <span class="user-menu-sep" role="separator"></span>
       ${item("/write", "글쓰기")}
-      ${item("/edit", "내 글 수정")}
+      ${item("/edit", "글 수정")}
       ${a ? item(`/blog/author/${esc(a.id)}`, "내 글 목록") : ""}
       <span class="user-menu-sep" role="separator"></span>
       ${item("/board", "건의사항")}
       <span class="user-menu-sep" role="separator"></span>
       <button type="button" role="menuitem" class="user-menu-item" data-user-logout>로그아웃</button>`;
+    if (a) void showNews(root, d, a.id);
+    else root.querySelector<HTMLElement>("[data-user-badge]")!.hidden = true;
+  }
+
+  // 내 글에 달린 새 댓글: 아바타 옆 숫자 + 메뉴 맨 위 목록 (누르면 그 글 댓글로)
+  async function showNews(root: HTMLElement, d: Data, id: string, force = false) {
+    const badge = root.querySelector<HTMLElement>("[data-user-badge]")!;
+    const box = root.querySelector<HTMLElement>("[data-user-news]");
+    const mine = d.posts.filter((p) => p.author === id);
+    const news = await newCommentsOnMyPosts(
+      mine.map((p) => p.id),
+      force,
+    ).catch(() => ({ total: 0, posts: [] }));
+    badge.hidden = !news.total;
+    badge.textContent = news.total > 9 ? "9+" : String(news.total);
+    badge.title = `내 글에 새 댓글 ${news.total}개`;
+    if (!box) return;
+    if (!news.total) {
+      box.innerHTML = "";
+      return;
+    }
+    const title = (pid: string) => mine.find((p) => p.id === pid)?.title ?? pid;
+    box.innerHTML = `<span class="user-menu-sep" role="separator"></span>
+      <p class="user-menu-label">내 글에 새 댓글</p>
+      ${news.posts
+        .slice(0, 5)
+        .map(
+          (p) => `<a role="menuitem" href="/blog/${esc(p.id)}#comments" class="user-menu-item user-menu-news" data-user-seen="${esc(p.id)}">
+            <span>${esc(title(p.id))}</span><b>${p.count}</b></a>`,
+        )
+        .join("")}
+      <button type="button" role="menuitem" class="user-menu-item user-menu-muted" data-user-seen-all>모두 읽음으로</button>`;
   }
 
   const roots = () => document.querySelectorAll<HTMLElement>("[data-user-menu]");
@@ -165,6 +204,8 @@ const guests = PRESET_IDS.map((p) => {
   // 페이지를 옮길 때마다 (ClientRouter) 다시 그린다
   document.addEventListener("astro:page-load", () => roots().forEach(paint));
   window.addEventListener(AUTH_EVENT, () => roots().forEach(paint));
+  // 글 아래 댓글을 열어 봤으면 숫자를 다시 센다
+  window.addEventListener("ml-blog-comments-seen", () => roots().forEach(paint));
   // 다른 탭에서 로그인·로그아웃해도 맞춘다
   window.addEventListener("storage", (e) => {
     if (e.key === TOKEN_KEY || e.key === USER_KEY || e.key === null) roots().forEach(paint);
@@ -183,6 +224,12 @@ const guests = PRESET_IDS.map((p) => {
       } else if (t.closest("[data-user-login]") && root.contains(t)) {
         close(root);
         startLogin();
+      } else if (t.closest("[data-user-seen-all]") && root.contains(t)) {
+        markCommentsSeen();
+        paint(root);
+      } else if (t.closest("[data-user-seen]") && root.contains(t)) {
+        markCommentsSeen(t.closest<HTMLElement>("[data-user-seen]")!.dataset.userSeen);
+        close(root);
       } else if (t.closest("[data-user-logout]") && root.contains(t)) {
         logout();
         close(root);
@@ -329,7 +376,63 @@ const guests = PRESET_IDS.map((p) => {
     margin: 0.3rem 0.55rem;
     background: var(--u-border);
   }
-  .user-menu-list :global([data-user-logout]) {
+  .user-menu-list :global([data-user-logout]),
+  .user-menu-list :global(.user-menu-muted) {
     color: var(--u-muted);
+  }
+  /* 내 글에 새 댓글: 사진 옆 작은 숫자 + 메뉴 안 목록 */
+  .user-menu-button {
+    position: relative;
+  }
+  .user-menu-badge {
+    position: absolute;
+    top: -0.2rem;
+    left: 1.3rem;
+    min-width: 1.05rem;
+    height: 1.05rem;
+    padding: 0 0.25rem;
+    border: 2px solid var(--u-body);
+    border-radius: 999px;
+    background: #e5484d;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 0.7rem;
+    text-align: center;
+  }
+  .user-menu-badge[hidden] {
+    display: none;
+  }
+  .user-menu-list :global([data-user-news]) {
+    display: grid;
+  }
+  .user-menu-list :global(.user-menu-label) {
+    padding: 0.2rem 0.55rem;
+    color: var(--u-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .user-menu-list :global(.user-menu-news) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .user-menu-list :global(.user-menu-news span) {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .user-menu-list :global(.user-menu-news b) {
+    flex: none;
+    min-width: 1.2rem;
+    padding: 0 0.3rem;
+    border-radius: 999px;
+    background: #e5484d;
+    color: #fff;
+    font-size: 0.68rem;
+    line-height: 1.1rem;
+    text-align: center;
   }
 </style>

@@ -1,6 +1,6 @@
 ---
-// ✏️ 내 글 수정: 내가 올린 리뷰를 카드 목록에서 골라 Markdown 그대로 고친다 (src/features/writer)
-// 오른쪽 위 내 아바타 메뉴의 "내 글 수정". 새 글은 /write, 프로필은 /profile
+// ✏️ 글 수정: 내가 올린 리뷰를 카드 목록에서 골라 Markdown 그대로 고친다 (src/features/writer)
+// 오른쪽 위 내 아바타 메뉴의 "글 수정". 새 글은 /write, 프로필은 /profile
 import Base from "@/layouts/Base.astro";
 import PageHeader from "@/partials/PageHeader.astro";
 import { getWriterData } from "@/features/writer/data";
@@ -11,7 +11,7 @@ import "@/features/writer/writer.css";
 
 const data = await getWriterData();
 if (!data) return Astro.redirect("/404");
-// "내 글 수정" 카드: 내 글 목록(/blog/author/<id>) 와 같은 카드·배치. 화면에서 내 글만 꺼내 쓴다 (writer.ts)
+// "글 수정" 카드: 내 글 목록(/blog/author/<id>) 와 같은 카드·배치. 화면에서 내 글만 꺼내 쓴다 (writer.ts)
 const cards = sortByDate(await getSinglePage("blog"));
 ---
 
