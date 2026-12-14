@@ -1,5 +1,5 @@
 ---
-title: "Eigenportfolios: 첫번째 주성분으로 시장을 표현할 수 있을까? (임시)"
+title: "Eigenportfolios: 첫번째 주성분으로 시장을 표현할 수 있을까? (임시 저장)"
 date: 2026-12-12T18:16:36+09:00
 author: kyungheee
 categories: ["Finance"]
