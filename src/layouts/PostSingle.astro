@@ -67,13 +67,14 @@ const slotProps = { post: current, posts, headings };
 
         {
           tags.length > 0 && (
-            <div class="mb-10 flex flex-wrap items-center">
-              <h5 class="mr-3">Tags :</h5>
-              <ul>
+            /* 제목 아래 정보 줄(글쓴이·분야·날짜)과 같은 글자 크기. 여백·모서리는 해시태그 값 (DESIGN.md) */
+            <div class="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
+              <span class="mr-1 font-bold text-text-dark dark:text-darkmode-text-dark">Tags</span>
+              <ul class="contents">
                 {tags.map((tag: string) => (
                   <li class="inline-block">
                     <a
-                      class="m-1 block rounded bg-light px-3 py-1 hover:bg-primary hover:text-white dark:bg-darkmode-light dark:hover:bg-darkmode-primary dark:hover:text-text-dark"
+                      class="block rounded-[0.375rem] bg-light px-[0.55em] py-[0.2em] hover:bg-primary hover:text-white dark:bg-darkmode-light dark:hover:bg-darkmode-primary dark:hover:text-text-dark"
                       href={`/tags/${slugify(tag)}`}
                     >
                       #{tag}
@@ -87,7 +88,7 @@ const slotProps = { post: current, posts, headings };
 
         <FeatureSlot
           name="post-bottom"
-          class="flex flex-wrap items-start gap-x-2 gap-y-12 border-t border-border pt-10 dark:border-darkmode-border"
+          class="flex flex-wrap items-start gap-x-2 gap-y-12 border-t border-border pt-6 dark:border-darkmode-border"
           {...slotProps}
         />
       </article>

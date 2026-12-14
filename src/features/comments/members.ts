@@ -151,7 +151,7 @@ const form = (reply?: string) => {
     ${
       reply
         ? ""
-        : `<div class="cm-me">${pic(24, u?.login, u?.avatar)}<b>${esc(me?.name ?? u?.login ?? "")}</b><span>이름으로 남겨요</span></div>`
+        : `<div class="cm-me">${pic(28, u?.login, u?.avatar)}<b>${esc(me?.name ?? u?.login ?? "")}</b></div>`
     }
     <textarea name="body" rows="${reply ? 2 : 3}" aria-label="${reply ? "답글" : "댓글"}" placeholder="${reply ? "답글을 남겨 주세요" : "댓글을 남겨 주세요"}"></textarea>
     <div class="cm-actions"><span class="cm-msg" data-cm-msg role="status"></span>
