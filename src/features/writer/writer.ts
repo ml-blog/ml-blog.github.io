@@ -1,7 +1,7 @@
 // /write 글쓰기 · /profile 내 프로필 화면: GitHub 토큰으로 로그인하면 이 저장소에 바로 커밋한다.
 // 두 화면은 같은 로그인(토큰)을 쓰고, 오른쪽 위 내 아바타 메뉴(src/layouts/components/UserMenu.astro)도 이 로그인을 본다.
 //  - 새 논문 리뷰        → src/content/blog/<id>/<주소>.md (+ 이미지 src/content/blog/<id>/img/)
-//  - 글 수정          → 같은 파일을 칸(제목·분야·논문 정보·본문…)으로 나눠 고친다. Markdown 그대로도 가능 (이미지 추가 가능). 글 삭제도 여기서 (글 + 그 글만 쓰던 그림)
+//  - 글 수정          → 같은 파일을 칸(제목·분야·논문 정보·본문…)으로 나눠 고친다. 칸으로 못 읽는 글만 Markdown 그대로 (이미지 추가 가능). 글 삭제도 여기서 (글 + 그 글만 쓰던 그림)
 //  - 이번 주 논문은 홈 화면에서 바로 고친다 (src/features/writer/thisWeek.ts)
 //  - 프로필 (/profile)   → src/content/authors/<id>.md + src/participants/<id>/profile.json
 // 한 번 저장 = 커밋 하나. 커밋되면 GitHub Actions 가 검사·빌드·배포를 한다 (1~2분).
@@ -614,7 +614,6 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
           <div data-w-lint></div>
           <div data-w-msg></div>
           <div class="writer-actions">
-            <button type="button" class="writer-link writer-help" data-w-mode>Markdown 그대로 고치기</button>
             <button type="submit" class="btn btn-primary btn-sm" data-w-submit>저장</button></div>
         </div>
       </form>`;
@@ -727,7 +726,7 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
       const form = el.querySelector<HTMLFormElement>("[data-w-post]");
       if (form) offerDraft(form);
     }
-    if (tab === "edit") fillPostList();
+    if (tab === "edit") fillPostList().then(openFromUrl);
     toast(msg);
   };
 
@@ -1096,6 +1095,20 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     }
     el.scrollIntoView({ block: "start", behavior: "smooth" });
   };
+  // 글 페이지의 "수정"·"삭제"(/edit?post=<id>[&delete=1]) 로 들어오면 그 글을 바로 연다.
+  // 삭제는 글을 다 불러온 뒤 "글 삭제"를 눌러 같은 확인 창을 띄운다
+  const openFromUrl = async () => {
+    const q = new URLSearchParams(location.search);
+    const id = q.get("post");
+    if (!id) return;
+    history.replaceState(history.state, "", location.pathname);
+    const post = data.posts.find((p) => p.id === id);
+    if (!post || post.author !== myId()) return toast("이 글은 고칠 수 없어요. 내 글만 고칠 수 있어요.");
+    await openPost(id);
+    if (q.get("delete") === "1" && editing?.path === post.path) {
+      el.querySelector<HTMLButtonElement>("[data-w-delete]")?.click();
+    }
+  };
   const backToList = () => {
     editing = null;
     uploads = [];
@@ -1157,26 +1170,13 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     return `---\n${front}\n---\n\n${body}\n`;
   };
   const isRaw = (form: HTMLFormElement) => !form.querySelector<HTMLElement>("[data-w-raw]")!.hidden;
-  // 칸 ↔ Markdown 그대로: 지금 고친 내용을 들고 간다
+  // 칸 ↔ Markdown 그대로: 평소엔 칸으로 고치고, 칸으로 읽지 못하는 글만 Markdown 그대로 연다 (전환 링크는 없다)
   const setRaw = (form: HTMLFormElement, raw: boolean) => {
     form.querySelector<HTMLElement>("[data-w-fields]")!.hidden = raw;
     form.querySelector<HTMLElement>("[data-w-raw]")!.hidden = !raw;
     form.querySelector<HTMLElement>("[data-w-draft-row]")!.hidden = raw;
     const thumb = form.querySelector<HTMLElement>("[data-w-thumb]")?.closest("label");
     if (thumb) thumb.hidden = raw;
-    form.querySelector<HTMLElement>("[data-w-mode]")!.textContent = raw ? "칸으로 나눠 고치기" : "Markdown 그대로 고치기";
-  };
-  const switchMode = (form: HTMLFormElement) => {
-    const raw = form.querySelector<HTMLTextAreaElement>("textarea[name=text]")!;
-    try {
-      if (isRaw(form)) fillFields(form, raw.value);
-      else raw.value = fieldsToText(form);
-      setRaw(form, !isRaw(form));
-      form.querySelectorAll<HTMLElement>("[data-w-md]").forEach((b) => setPreview(b, false));
-      showMsg("");
-    } catch (err) {
-      showMsg((err as Error).message);
-    }
   };
 
   const loadForEdit = async (form: HTMLFormElement, id: string) => {
@@ -1530,10 +1530,6 @@ export function mountWriter(el: HTMLElement, data: WriterData, mode: WriterMode 
     const mdTab = t.closest<HTMLElement>("[data-w-md-tab]");
     if (mdTab) {
       setPreview(mdTab.closest<HTMLElement>("[data-w-md]")!, mdTab.dataset.wMdTab === "preview");
-      return;
-    }
-    if (t.closest("[data-w-mode]")) {
-      switchMode(t.closest("form")!);
       return;
     }
     const del = t.closest<HTMLButtonElement>("[data-w-delete]");

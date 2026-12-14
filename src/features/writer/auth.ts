@@ -24,6 +24,14 @@ export const AUTH_EVENT = "ml-blog-auth";
 
 export type AuthUser = { login: string; avatar: string };
 
+// 로그인한 사람이 이 참여자(id)인지: 참여자 id 는 GitHub 아이디를 소문자·영문·숫자·- 로 줄인 것
+export function isMe(id: string, user = storedUser()): boolean {
+  if (!user || !id) return false;
+  const login = user.login.toLowerCase();
+  const clean = login.replace(/[^a-z0-9-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+  return id === login || id === clean;
+}
+
 const writing = features.writing as { client_id?: string; auth_url?: string; org?: string };
 export const ORG = writing.org ?? "";
 // client_id 와 Worker 주소가 둘 다 있어야 GitHub 로그인 버튼을 쓴다 (없으면 예전 토큰 입력)

@@ -853,6 +853,9 @@
   flex: 1;
   min-width: 0;
 }
+.writer-actions > .btn:only-child {
+  margin-left: auto; /* 단추 하나뿐이면 오른쪽 끝에 */
+}
 .writer-actions > .btn + .btn {
   margin-left: -0.25rem; /* 단추 사이는 0.5rem */
 }

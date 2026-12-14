@@ -1,0 +1,58 @@
+---
+// ✏️ 내 글 수정·삭제: 글 아래 좋아요·링크 줄의 오른쪽 끝에 글자 단추 두 개.
+// 로그인한 사람이 이 글의 글쓴이일 때만 보이고, 누르면 글 수정 화면(/edit)에서 이 글을 바로 연다.
+// 삭제는 그 화면의 "글 삭제" 확인 창을 띄운다 (그림·댓글·좋아요까지 지우는 같은 방식)
+const { post } = Astro.props;
+const edit = `/edit?post=${encodeURIComponent(post.id)}`;
+---
+
+<div class="post-owner" data-post-owner={post.data.author} hidden>
+  <a href={edit} title="이 글 수정">수정</a>
+  <a href={`${edit}&delete=1`} title="이 글 삭제" data-danger>삭제</a>
+</div>
+
+<script>
+  import { AUTH_EVENT, isMe } from "@/features/writer/auth";
+  // 로그인·로그아웃하면 다시 확인한다
+  const show = () =>
+    document.querySelectorAll<HTMLElement>("[data-post-owner]").forEach((el) => {
+      el.hidden = !isMe(el.dataset.postOwner ?? "");
+    });
+  document.addEventListener("astro:page-load", show);
+  window.addEventListener(AUTH_EVENT, show);
+</script>
+
+<style is:global>
+  /* 좋아요·링크 단추와 같은 높이로, 줄 오른쪽 끝에 붙인다 */
+  .post-owner:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.9rem;
+    height: 2.1rem;
+    margin-left: auto;
+    font-size: 0.82rem;
+  }
+  .post-owner a {
+    color: var(--color-text-light);
+    transition: color 0.15s;
+  }
+  .post-owner a:hover {
+    color: var(--color-text-dark);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .dark .post-owner a {
+    color: var(--color-darkmode-text-light);
+  }
+  .dark .post-owner a:hover {
+    color: var(--color-darkmode-text-dark);
+  }
+  /* 삭제만 붉게 (글 수정 화면의 "글 삭제"와 같은 색) */
+  .post-owner a[data-danger],
+  .post-owner a[data-danger]:hover {
+    color: #c2414b;
+  }
+  .dark .post-owner a[data-danger] {
+    color: #e0707a;
+  }
+</style>
