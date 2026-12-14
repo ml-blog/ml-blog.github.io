@@ -15,7 +15,7 @@ banner:
 this_week:
   paper: "A Language-Guided Bayesian Optimization for Efficient LoRA Hyperparameter Search"
   link: "https://arxiv.org/pdf/2602.11171"
-  presenter: "mwkwon"
+  presenter: "kyungheee"
   date: 2026-12-17
 
 latest_posts: 3
