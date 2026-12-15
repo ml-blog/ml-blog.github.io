@@ -1,6 +1,6 @@
 ---
 title: "Minwook-Kwon"
-music: "https://open.spotify.com/intl-ko/track/0X9qVaLfmgFFaJaYv72V7A?si=bf9d678559fc4db6"
+music: "https://open.spotify.com/intl-ko/track/49zUdbESCRSGaknOJWqnTH?si=a865d1ea2a03472a"
 features: []
 social:
   - name: github
